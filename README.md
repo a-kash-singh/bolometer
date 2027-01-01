@@ -1,8 +1,12 @@
 # Bolometer
 
-> *Measuring the heat of your applications*
+[![CI](https://github.com/a-kash-singh/bolometer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/a-kash-singh/bolometer/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/a-kash-singh/bolometer)](https://github.com/a-kash-singh/bolometer/releases)
+[![License](https://img.shields.io/github/license/a-kash-singh/bolometer)](LICENSE)
 
-Bolometer is a Kubernetes operator that captures Go pprof profiles when your applications run hot. Like a scientific bolometer that detects radiant heat, this operator measures your application's resource intensity and captures performance profiles when things heat up.
+Bolometer is a Kubernetes operator that captures Go pprof profiles when a pod goes over its CPU or memory threshold, and uploads them to S3. You get the profile from when it was slow, not from after you noticed. A kubectl plugin captures profiles from a single pod without the operator.
+
+[Website](https://a-kash-singh.github.io/bolometer/) | [Quick start](QUICKSTART.md) | [Installation](docs/INSTALLATION.md)
 
 ## Features
 
@@ -14,7 +18,6 @@ Bolometer is a Kubernetes operator that captures Go pprof profiles when your app
 - **Annotation-based**: Target pods using `bolometer.io/enabled: "true"` annotation
 - **Cooldown Period**: Prevents excessive profiling with configurable cooldown
 - **Label Selection**: Filter target pods by namespace and labels
-
 - **kubectl Plugin**: Capture profiles to your machine, and find out why a pod isn't being profiled
 
 ## Try it in a minute
@@ -195,7 +198,8 @@ For detailed installation options and troubleshooting, see [Installation Guide](
 1. Install the operator:
 
 ```bash
-helm install bolometer helm/bolometer \
+helm repo add bolometer https://a-kash-singh.github.io/bolometer
+helm install bolometer bolometer/bolometer \
   --set serviceAccount.annotations."eks\.amazonaws\.com/role-arn"="arn:aws:iam::ACCOUNT_ID:role/bolometer-role" \
   --namespace bolometer-system \
   --create-namespace
@@ -666,7 +670,7 @@ Contributions are welcome! Please ensure:
 
 ## License
 
-Apache 2.0
+[Apache 2.0](LICENSE)
 
 ## Support
 
