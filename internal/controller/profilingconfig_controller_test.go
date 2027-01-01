@@ -12,14 +12,9 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
-	"k8s.io/client-go/discovery"
-	discoveryfake "k8s.io/client-go/discovery/fake"
 	"k8s.io/client-go/kubernetes/fake"
 	"k8s.io/client-go/rest"
-	k8stesting "k8s.io/client-go/testing"
 	metricsv "k8s.io/metrics/pkg/client/clientset/versioned"
-	metricsapiv1alpha1 "k8s.io/metrics/pkg/client/clientset/versioned/typed/metrics/v1alpha1"
-	metricsapiv1beta1 "k8s.io/metrics/pkg/client/clientset/versioned/typed/metrics/v1beta1"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	fakeclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -687,20 +682,5 @@ func TestNewProfilingConfigReconciler(t *testing.T) {
 
 // Fake metrics clientset for testing
 type fakeMetricsClientset struct {
-	k8stesting.Fake
+	metricsv.Interface // nil: these tests never call it
 }
-
-func (f *fakeMetricsClientset) Discovery() discovery.DiscoveryInterface {
-	return &discoveryfake.FakeDiscovery{Fake: &f.Fake}
-}
-
-func (f *fakeMetricsClientset) MetricsV1beta1() metricsapiv1beta1.MetricsV1beta1Interface {
-	return nil
-}
-
-func (f *fakeMetricsClientset) MetricsV1alpha1() metricsapiv1alpha1.MetricsV1alpha1Interface {
-	return nil
-}
-
-// Ensure it implements the interface
-var _ metricsv.Interface = &fakeMetricsClientset{}
