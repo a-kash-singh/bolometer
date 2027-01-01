@@ -56,6 +56,15 @@ spec:
             type: object
           spec:
             properties:
+              gcsConfig:
+                properties:
+                  bucket:
+                    type: string
+                  prefix:
+                    type: string
+                required:
+                - bucket
+                type: object
               onDemand:
                 properties:
                   enabled:
@@ -117,10 +126,12 @@ spec:
                     type: integer
                 type: object
             required:
-            - s3Config
             - selector
             - thresholds
             type: object
+            x-kubernetes-validations:
+            - message: set exactly one of s3Config and gcsConfig
+              rule: has(self.s3Config) != has(self.gcsConfig)
           status:
             properties:
               activePods:

@@ -133,6 +133,12 @@ profilingConfig:
     prefix: "profiles"
     endpoint: ""          # leave empty for AWS S3; set for MinIO / custom
 
+  # Google Cloud Storage, used instead of s3 when a bucket is set here
+  # (see docs/GCS_SETUP.md)
+  gcs:
+    bucket: ""
+    prefix: "profiles"
+
   profileTypes:
     - heap
     - cpu

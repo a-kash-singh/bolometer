@@ -1,0 +1,20 @@
+apiVersion: bolometer.io/v1alpha1
+kind: ProfilingConfig
+metadata:
+  name: gcs-profiling
+  namespace: default
+spec:
+  selector:
+    labelSelector:
+      app: my-go-app
+  thresholds:
+    cpuThresholdPercent: 80
+    memoryThresholdPercent: 90
+  # Google Cloud Storage instead of s3Config, see docs/GCS_SETUP.md
+  gcsConfig:
+    bucket: my-profiling-bucket
+    prefix: profiles
+  profileTypes:
+  - heap
+  - cpu
+  - goroutine

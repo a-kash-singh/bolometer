@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/a-kash-singh/bolometer)](https://github.com/a-kash-singh/bolometer/releases)
 [![License](https://img.shields.io/github/license/a-kash-singh/bolometer)](LICENSE)
 
-Bolometer is a Kubernetes operator that captures Go pprof profiles when a pod goes over its CPU or memory threshold, and uploads them to S3. You get the profile from when it was slow, not from after you noticed. A kubectl plugin captures profiles from a single pod without the operator.
+Bolometer is a Kubernetes operator that captures Go pprof profiles when a pod goes over its CPU or memory threshold, and uploads them to S3 or Google Cloud Storage. You get the profile from when it was slow, not from after you noticed. A kubectl plugin captures profiles from a single pod without the operator.
 
 [Website](https://a-kash-singh.github.io/bolometer/) | [Quick start](QUICKSTART.md) | [Installation](docs/INSTALLATION.md)
 
@@ -14,6 +14,7 @@ Bolometer is a Kubernetes operator that captures Go pprof profiles when a pod go
 - **On-demand Profiling**: Continuous profiling at configurable intervals (30-60 seconds)
 - **Multiple Profile Types**: Supports heap, CPU, goroutine, and mutex profiles
 - **S3 Integration**: Uploads profiles to S3 with structured naming and metadata
+- **Google Cloud Storage**: Uploads with Workload Identity on GKE, see the [setup guide](docs/GCS_SETUP.md)
 - **IRSA Support**: Uses IAM Roles for Service Accounts for secure AWS authentication
 - **Annotation-based**: Target pods using `bolometer.io/enabled: "true"` annotation
 - **Cooldown Period**: Prevents excessive profiling with configurable cooldown
@@ -112,7 +113,7 @@ Key fields:
 - `selector`: Pod selection criteria (namespace, labels)
 - `thresholds`: Resource thresholds (CPU, memory percentages)
 - `onDemand`: Continuous profiling configuration
-- `s3Config`: S3 bucket and region settings
+- `s3Config` or `gcsConfig`: where profiles are uploaded
 - `profileTypes`: Types of profiles to capture
 
 ### Controller
@@ -172,8 +173,7 @@ Features:
 - Kubernetes 1.30+
 - Go 1.26+ (for development)
 - metrics-server installed in the cluster (or `usageSource: kubelet`)
-- S3 bucket for profile storage
-- IAM role with S3 write permissions (for IRSA)
+- A bucket in S3, an S3-compatible store or Google Cloud Storage, and permission to write to it
 
 ## Installation
 
@@ -679,7 +679,7 @@ Potential improvements:
 4. Web UI for profile visualization
 5. Automatic anomaly detection with ML
 6. Profile streaming instead of batch upload
-7. Support for other storage backends (GCS, Azure Blob)
+7. Support for Azure Blob Storage
 8. CPU flame graph generation
 9. Memory leak detection
 10. Integration with observability platforms

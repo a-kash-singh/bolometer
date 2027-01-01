@@ -5,6 +5,7 @@ import (
 )
 
 // ProfilingConfigSpec defines the desired state of ProfilingConfig
+// +kubebuilder:validation:XValidation:rule="has(self.s3Config) != has(self.gcsConfig)",message="set exactly one of s3Config and gcsConfig"
 type ProfilingConfigSpec struct {
 	// Selector for target pods
 	Selector PodSelector `json:"selector"`
@@ -16,8 +17,13 @@ type ProfilingConfigSpec struct {
 	// +optional
 	OnDemand *OnDemandConfig `json:"onDemand,omitempty"`
 
-	// S3 configuration for profile uploads
-	S3Config S3Configuration `json:"s3Config"`
+	// S3 configuration for profile uploads. Set this or gcsConfig
+	// +optional
+	S3Config S3Configuration `json:"s3Config,omitzero"`
+
+	// Google Cloud Storage configuration for profile uploads. Set this or s3Config
+	// +optional
+	GCSConfig *GCSConfiguration `json:"gcsConfig,omitempty"`
 
 	// ProfileTypes specifies which profile types to capture
 	// Valid values: heap, cpu, goroutine, mutex
@@ -90,6 +96,16 @@ type S3Configuration struct {
 	// Endpoint is a custom S3 endpoint (for S3-compatible services)
 	// +optional
 	Endpoint string `json:"endpoint,omitempty"`
+}
+
+// GCSConfiguration defines Google Cloud Storage upload settings
+type GCSConfiguration struct {
+	// Bucket is the Cloud Storage bucket name
+	Bucket string `json:"bucket"`
+
+	// Prefix is the object name prefix for uploaded profiles
+	// +optional
+	Prefix string `json:"prefix,omitempty"`
 }
 
 // ProfilingConfigStatus defines the observed state of ProfilingConfig

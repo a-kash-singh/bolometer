@@ -60,6 +60,19 @@ spec:
           spec:
             description: ProfilingConfigSpec defines the desired state of ProfilingConfig
             properties:
+              gcsConfig:
+                description: Google Cloud Storage configuration for profile uploads. Set this
+                  or s3Config
+                properties:
+                  bucket:
+                    description: Bucket is the Cloud Storage bucket name
+                    type: string
+                  prefix:
+                    description: Prefix is the object name prefix for uploaded profiles
+                    type: string
+                required:
+                - bucket
+                type: object
               onDemand:
                 description: On-demand profiling configuration
                 properties:
@@ -83,7 +96,7 @@ spec:
                   type: string
                 type: array
               s3Config:
-                description: S3 configuration for profile uploads
+                description: S3 configuration for profile uploads. Set this or gcsConfig
                 properties:
                   bucket:
                     description: Bucket is the S3 bucket name
@@ -145,10 +158,12 @@ spec:
                     type: integer
                 type: object
             required:
-            - s3Config
             - selector
             - thresholds
             type: object
+            x-kubernetes-validations:
+            - message: set exactly one of s3Config and gcsConfig
+              rule: has(self.s3Config) != has(self.gcsConfig)
           status:
             description: ProfilingConfigStatus defines the observed state of ProfilingConfig
             properties:
