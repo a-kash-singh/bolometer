@@ -967,6 +967,12 @@ func (r *ProfilingConfigReconciler) validateConfig(config *profilingv1alpha1.Pro
 	return nil
 }
 
+// UseUsageSource replaces metrics-server as the source of pod usage. Call it
+// before SetupWithManager.
+func (r *ProfilingConfigReconciler) UseUsageSource(source podMetricsGetter) {
+	r.metricsCollector = source
+}
+
 // SetupWithManager sets up the controller with the Manager
 func (r *ProfilingConfigReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	// When the manager stops, cancel the base context (and all monitoring

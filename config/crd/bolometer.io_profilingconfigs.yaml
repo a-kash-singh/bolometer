@@ -121,7 +121,7 @@ spec:
                   checkIntervalSeconds:
                     default: 30
                     description: CheckIntervalSeconds is how often to check metrics
-                    minimum: 10
+                    minimum: 5
                     type: integer
                   cooldownSeconds:
                     default: 300

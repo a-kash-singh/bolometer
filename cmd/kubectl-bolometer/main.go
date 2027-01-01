@@ -348,7 +348,7 @@ func (d *doctor) checkPod(ctx context.Context, config *profilingv1alpha1.Profili
 	usage, err := d.usage(ctx, pod.Namespace, pod.Name, pod)
 	if err != nil {
 		d.fail("%s: no usage metrics: %v", pod.Name, err)
-		d.fix("check metrics-server: kubectl top pod %s -n %s", pod.Name, pod.Namespace)
+		d.fix("check metrics-server: kubectl top pod %s -n %s (not needed if the operator runs with usageSource=kubelet)", pod.Name, pod.Namespace)
 		return
 	}
 	t := config.Spec.Thresholds

@@ -77,6 +77,18 @@ securityContext:
   runAsUser: 65532
 
 # ── Operator Features ─────────────────────────────────────────────────────────
+# Where CPU and memory usage is read from.
+#   metrics-server  the default, needs metrics-server in the cluster
+#   kubelet         shows a change about 10 seconds sooner and needs no
+#                   metrics-server; gives the operator read access to
+#                   nodes/metrics, and it must reach port 10250 of the nodes
+usageSource: metrics-server
+
+kubelet:
+  # Skip verifying the kubelets' certificates. Only for clusters where they are
+  # self-signed (kind, kubeadm by default): the operator's token is sent to them.
+  insecureTLS: false
+
 leaderElection:
   enabled: true
 

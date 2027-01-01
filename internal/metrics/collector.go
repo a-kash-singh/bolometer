@@ -38,11 +38,11 @@ func (c *Collector) GetPodMetrics(ctx context.Context, namespace, podName string
 		return nil, fmt.Errorf("failed to get pod metrics: %w", err)
 	}
 
-	return c.calculateMetrics(pod, podMetrics)
+	return calculateMetrics(pod, podMetrics)
 }
 
 // calculateMetrics calculates usage percentages based on requests
-func (c *Collector) calculateMetrics(pod *corev1.Pod, podMetrics *v1beta1.PodMetrics) (*PodMetrics, error) {
+func calculateMetrics(pod *corev1.Pod, podMetrics *v1beta1.PodMetrics) (*PodMetrics, error) {
 	var totalCPUUsage, totalMemoryUsage resource.Quantity
 	var totalCPURequest, totalMemoryRequest resource.Quantity
 

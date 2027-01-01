@@ -99,7 +99,7 @@ spec:
                 properties:
                   checkIntervalSeconds:
                     default: 30
-                    minimum: 10
+                    minimum: 5
                     type: integer
                   cooldownSeconds:
                     default: 300
