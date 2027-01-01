@@ -196,7 +196,7 @@ jobs:
     - uses: actions/checkout@v3
     - uses: actions/setup-go@v4
       with:
-        go-version: '1.23'
+        go-version: '1.26'
     - name: Unit tests
       run: go test ./... -v
     - name: Build

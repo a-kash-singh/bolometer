@@ -13,6 +13,12 @@ updates:
       aws:
         patterns:
           - "github.com/aws/*"
+    ignore:
+      # controller-runtime only builds against the Kubernetes minor version it
+      # was released for, and its own update brings that version in.
+      - dependency-name: "k8s.io/*"
+        update-types:
+          - version-update:semver-minor
 
   - package-ecosystem: github-actions
     directory: /

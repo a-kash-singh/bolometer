@@ -167,7 +167,7 @@ Features:
 ## Prerequisites
 
 - Kubernetes 1.30+
-- Go 1.23+ (for development)
+- Go 1.26+ (for development)
 - metrics-server installed in the cluster
 - S3 bucket for profile storage
 - IAM role with S3 write permissions (for IRSA)

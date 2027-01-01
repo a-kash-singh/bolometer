@@ -16,7 +16,7 @@ This guide covers various testing approaches for the K8s Profiling Operator.
 ### Required Tools
 
 ```bash
-# Go 1.23+
+# Go 1.26+
 go version
 
 # Docker
@@ -720,7 +720,7 @@ jobs:
     - name: Set up Go
       uses: actions/setup-go@v4
       with:
-        go-version: '1.23'
+        go-version: '1.26'
     
     - name: Run unit tests
       run: make test

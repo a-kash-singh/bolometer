@@ -2,7 +2,7 @@
 # =============================================================================
 # Bolometer End-to-End Local Test
 # =============================================================================
-# Prerequisites: docker, kind, kubectl, go (1.23+), helm
+# Prerequisites: docker, kind, kubectl, go (1.26+), helm
 #
 # What this does:
 #   1. Creates a kind cluster
