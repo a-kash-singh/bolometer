@@ -55,6 +55,10 @@ test-controller: fmt vet ## Run controller tests only.
 build: fmt vet ## Build manager binary.
 	go build -o bin/manager cmd/main.go
 
+.PHONY: build-plugin
+build-plugin: fmt vet ## Build the kubectl plugin (put bin/ on your PATH to use "kubectl bolometer").
+	go build -o bin/kubectl-bolometer ./cmd/kubectl-bolometer
+
 .PHONY: run
 run: fmt vet ## Run a controller from your host.
 	go run cmd/main.go
@@ -79,11 +83,11 @@ uninstall: ## Uninstall CRDs from the K8s cluster specified in ~/.kube/config.
 
 .PHONY: deploy
 deploy: ## Deploy controller to the K8s cluster specified in ~/.kube/config.
-	cd config/manager && kubectl apply -k .
+	kubectl apply -k config
 
 .PHONY: undeploy
 undeploy: ## Undeploy controller from the K8s cluster specified in ~/.kube/config.
-	cd config/manager && kubectl delete -k .
+	kubectl delete -k config
 
 ##@ Helm
 

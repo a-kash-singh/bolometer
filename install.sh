@@ -14,7 +14,7 @@ NC='\033[0m' # No Color
 
 # Default values
 NAMESPACE="bolometer-system"
-IMAGE="bolometer:latest"
+IMAGE="ghcr.io/a-kash-singh/bolometer:0.2.0"
 INSTALL_MODE="kubectl"
 SKIP_AWS_VALIDATION="false"
 USE_LOCALSTACK="false"
@@ -314,14 +314,14 @@ install_rbac() {
         log_error "Role file not found: ${CONFIG_DIR}/rbac/role.yaml"
         return 1
     fi
-    kubectl apply -f "${CONFIG_DIR}/rbac/role.yaml"
+    sed "s/namespace: bolometer-system/namespace: $NAMESPACE/" "${CONFIG_DIR}/rbac/role.yaml" | kubectl apply -f -
 
     # Apply role binding
     if [ ! -f "${CONFIG_DIR}/rbac/role_binding.yaml" ]; then
         log_error "Role binding file not found: ${CONFIG_DIR}/rbac/role_binding.yaml"
         return 1
     fi
-    kubectl apply -f "${CONFIG_DIR}/rbac/role_binding.yaml"
+    sed "s/namespace: bolometer-system/namespace: $NAMESPACE/" "${CONFIG_DIR}/rbac/role_binding.yaml" | kubectl apply -f -
 
     log_success "RBAC resources installed"
 }
@@ -532,8 +532,8 @@ print_next_steps() {
 
     echo "Documentation:"
     echo "  - README: ${SCRIPT_DIR}/README.md"
-    echo "  - Quick Start: ${SCRIPT_DIR}/docs/QUICKSTART.md"
-    echo "  - Testing Guide: ${SCRIPT_DIR}/docs/TESTING.md"
+    echo "  - Quick Start: ${SCRIPT_DIR}/QUICKSTART.md"
+    echo "  - Testing Guide: ${SCRIPT_DIR}/TESTING.md"
     echo ""
 }
 
@@ -605,7 +605,7 @@ while [[ $# -gt 0 ]]; do
             echo ""
             echo "Options:"
             echo "  --namespace <name>       Namespace to install into (default: bolometer-system)"
-            echo "  --image <image>          Container image to use (default: bolometer:latest)"
+            echo "  --image <image>          Container image to use (default: $IMAGE)"
             echo "  --skip-aws-validation    Skip AWS/IRSA validation checks"
             echo "  --localstack            Configure for LocalStack (sets AWS endpoint)"
             echo "  --help                   Show this help message"

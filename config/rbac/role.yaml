@@ -58,4 +58,17 @@ rules:
   verbs:
   - get
   - list
-
+---
+# Leader election, in the operator's own namespace only
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: bolometer-leader-election
+  namespace: bolometer-system
+rules:
+- apiGroups: ["coordination.k8s.io"]
+  resources: ["leases"]
+  verbs: ["get", "create", "update"]
+- apiGroups: [""]
+  resources: ["events"]
+  verbs: ["create", "patch"]

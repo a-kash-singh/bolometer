@@ -13,10 +13,17 @@ spec:
     plural: profilingconfigs
     shortNames:
     - pc
+    - pcfg
     singular: profilingconfig
   scope: Namespaced
   versions:
   - additionalPrinterColumns:
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].reason
+      name: Reason
+      type: string
     - jsonPath: .status.activePods
       name: Active Pods
       type: integer
@@ -26,6 +33,13 @@ spec:
     - jsonPath: .status.totalUploads
       name: Total Uploads
       type: integer
+    - jsonPath: .status.lastProfileTime
+      name: Last Profile
+      type: date
+    - jsonPath: .status.conditions[?(@.type=="Ready")].message
+      name: Message
+      priority: 1
+      type: string
     - jsonPath: .metadata.creationTimestamp
       name: Age
       type: date
@@ -156,10 +170,6 @@ spec:
               totalUploads:
                 format: int64
                 type: integer
-            required:
-            - activePods
-            - totalProfiles
-            - totalUploads
             type: object
         type: object
     served: true

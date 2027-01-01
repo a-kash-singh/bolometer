@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"sync"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 
 	profilingv1alpha1 "github.com/a-kash-singh/bolometer/api/v1alpha1"
+	"github.com/a-kash-singh/bolometer/internal/metrics"
 )
 
 const (
@@ -63,8 +65,57 @@ func NewPodWatcher(clientset kubernetes.Interface) *PodWatcher {
 	}
 }
 
+// Selection is the outcome of applying a config's selector: the pods to
+// profile, and the pods its labels match that are left out.
+type Selection struct {
+	// Namespace is the namespace that was searched.
+	Namespace string
+	// Matching pods are profiled.
+	Matching []*corev1.Pod
+	// NotEnabled pods are running but lack the bolometer.io/enabled annotation.
+	NotEnabled []*corev1.Pod
+	// NotRunning pods are annotated but not in the Running phase.
+	NotRunning []*corev1.Pod
+}
+
+// Summary says in one sentence what is being monitored, or why nothing is.
+func (s *Selection) Summary() string {
+	if len(s.Matching) > 0 {
+		msg := fmt.Sprintf("Monitoring %d pod(s) in namespace %q", len(s.Matching), s.Namespace)
+		missing := 0
+		for _, pod := range s.Matching {
+			if len(metrics.MissingRequests(pod)) > 0 {
+				missing++
+			}
+		}
+		if missing > 0 {
+			msg += fmt.Sprintf("; %d of them set no CPU or memory request, so that threshold cannot trigger for them", missing)
+		}
+		return msg
+	}
+	switch {
+	case len(s.NotEnabled) > 0:
+		return fmt.Sprintf("No pods to monitor: %d running pod(s) in namespace %q match the selector but lack the annotation %s: \"true\"",
+			len(s.NotEnabled), s.Namespace, ProfilingEnabledAnnotation)
+	case len(s.NotRunning) > 0:
+		return fmt.Sprintf("No pods to monitor: %d matching pod(s) in namespace %q are not running", len(s.NotRunning), s.Namespace)
+	default:
+		return fmt.Sprintf("No pods to monitor: no pods in namespace %q match the selector", s.Namespace)
+	}
+}
+
 // ListMatchingPods lists pods that match the profiling config selector
 func (pw *PodWatcher) ListMatchingPods(ctx context.Context, config *profilingv1alpha1.ProfilingConfig) ([]*corev1.Pod, error) {
+	selection, err := pw.SelectPods(ctx, config)
+	if err != nil {
+		return nil, err
+	}
+	return selection.Matching, nil
+}
+
+// SelectPods applies the config's selector. An empty selector namespace means
+// the config's own namespace.
+func (pw *PodWatcher) SelectPods(ctx context.Context, config *profilingv1alpha1.ProfilingConfig) (*Selection, error) {
 	namespace := config.Spec.Selector.Namespace
 	if namespace == "" {
 		namespace = config.Namespace
@@ -85,15 +136,21 @@ func (pw *PodWatcher) ListMatchingPods(ctx context.Context, config *profilingv1a
 	}
 
 	// Filter pods by annotation
-	var matchingPods []*corev1.Pod
+	selection := &Selection{Namespace: namespace}
 	for i := range podList.Items {
 		pod := &podList.Items[i]
-		if pw.isPodProfilingEnabled(pod) && pod.Status.Phase == corev1.PodRunning {
-			matchingPods = append(matchingPods, pod)
+		running := pod.Status.Phase == corev1.PodRunning
+		switch enabled := pw.isPodProfilingEnabled(pod); {
+		case enabled && running:
+			selection.Matching = append(selection.Matching, pod)
+		case enabled:
+			selection.NotRunning = append(selection.NotRunning, pod)
+		case running:
+			selection.NotEnabled = append(selection.NotEnabled, pod)
 		}
 	}
 
-	return matchingPods, nil
+	return selection, nil
 }
 
 // isPodProfilingEnabled checks if a pod has profiling enabled

@@ -86,6 +86,26 @@ func (c *Collector) calculateMetrics(pod *corev1.Pod, podMetrics *v1beta1.PodMet
 	}, nil
 }
 
+// MissingRequests names the resources (cpu, memory) no container of the pod
+// requests. Usage is measured against requests, so a threshold on such a
+// resource never triggers.
+func MissingRequests(pod *corev1.Pod) []string {
+	var missing []string
+	for _, name := range []corev1.ResourceName{corev1.ResourceCPU, corev1.ResourceMemory} {
+		found := false
+		for _, c := range pod.Spec.Containers {
+			if q, ok := c.Resources.Requests[name]; ok && !q.IsZero() {
+				found = true
+				break
+			}
+		}
+		if !found {
+			missing = append(missing, string(name))
+		}
+	}
+	return missing
+}
+
 // CheckThresholds checks if metrics exceed configured thresholds
 func (pm *PodMetrics) CheckThresholds(cpuThreshold, memoryThreshold int) (exceeded bool, reason string) {
 	if pm.CPUUsagePercent > float64(cpuThreshold) {

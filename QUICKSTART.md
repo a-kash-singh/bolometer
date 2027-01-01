@@ -129,9 +129,7 @@ annotations:
 2. Deploy:
 
 ```bash
-kubectl apply -f config/rbac/
-kubectl apply -f config/crd/
-kubectl apply -f config/manager/
+kubectl apply -k config
 ```
 
 ### Verify Installation
@@ -303,6 +301,9 @@ kubectl logs -n bolometer-system -l app=bolometer
 ```
 
 ### Profiles not being captured
+
+`kubectl bolometer doctor -n demo` runs these checks for you (see the
+[README](README.md#try-it-in-a-minute) to install it). By hand:
 
 1. Verify pod annotation:
 ```bash

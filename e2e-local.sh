@@ -160,9 +160,18 @@ spec:
       labels:
         app: minio
     spec:
+      securityContext:
+        fsGroup: 65532   # the image runs as non-root
+      volumes:
+      - name: data
+        emptyDir: {}
       containers:
       - name: minio
-        image: minio/minio:latest
+        # MinIO no longer publishes images on Docker Hub or Quay
+        image: cgr.dev/chainguard/minio:latest
+        volumeMounts:
+        - name: data
+          mountPath: /data
         args: ["server", "/data", "--console-address", ":9001"]
         env:
         - name: MINIO_ROOT_USER
@@ -211,7 +220,7 @@ spec:
       restartPolicy: OnFailure
       containers:
       - name: mc
-        image: minio/mc:latest
+        image: cgr.dev/chainguard/minio-client:latest-dev
         command:
         - /bin/sh
         - -c

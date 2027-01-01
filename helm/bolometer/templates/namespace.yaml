@@ -1,6 +1,9 @@
+{{- /* "helm install -n X --create-namespace" already made the release namespace. */ -}}
+{{- if ne .Values.namespace .Release.Namespace }}
 apiVersion: v1
 kind: Namespace
 metadata:
   name: {{ .Values.namespace }}
   labels:
     {{- include "bolometer.labels" . | nindent 4 }}
+{{- end }}

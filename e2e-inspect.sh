@@ -110,10 +110,10 @@ header "Phase 3 — Profiles in MinIO"
 # breaks before output arrives). Instead: create → wait for Running → exec → delete.
 kubectl delete pod mc-inspect -n "$MINIO_NAMESPACE" --ignore-not-found >/dev/null 2>&1
 kubectl run mc-inspect \
-  --image=minio/mc:latest \
+  --image=cgr.dev/chainguard/minio-client:latest-dev \
   --restart=Never \
   -n "$MINIO_NAMESPACE" \
-  -- sleep 300 >/dev/null 2>&1
+  --command -- sleep 300 >/dev/null 2>&1
 
 TOTAL_FILES=0
 MC_POD_READY=false
