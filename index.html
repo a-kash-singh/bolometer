@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bolometer: pprof profiles of Go pods on Kubernetes, taken when they run hot</title>
+<meta name="viewport" content="width=device-width">
+<meta name="description" content="Kubernetes operator that captures Go pprof profiles when a pod goes over its CPU or memory threshold and uploads them to S3. Includes a kubectl plugin to profile any pod.">
+<link rel="canonical" href="https://a-kash-singh.github.io/bolometer/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Bolometer: pprof profiles of Go pods, taken when they run hot">
+<meta property="og:description" content="Kubernetes operator that captures Go pprof profiles when a pod goes over its CPU or memory threshold and uploads them to S3.">
+<meta property="og:url" content="https://a-kash-singh.github.io/bolometer/">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%232F4BD6'/><path d='M2 11h3l2-7 3 9 2-5h2' fill='none' stroke='white' stroke-width='1.6'/></svg>">
+<link rel="stylesheet" href="https://a-kash-singh.github.io/theme.css">
+<script src="https://a-kash-singh.github.io/theme.js"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"Bolometer","description":"Kubernetes operator that captures Go pprof profiles when pods run hot and uploads them to S3","codeRepository":"https://github.com/a-kash-singh/bolometer","programmingLanguage":"Go","runtimePlatform":"Kubernetes","license":"https://www.apache.org/licenses/LICENSE-2.0"}</script>
+</head>
+<body>
+<header class="bar"><nav aria-label="Main"><a class="brand" href="https://a-kash-singh.github.io/">akash-singh<span>.prod / bolometer</span></a><a href="#plugin">plugin</a><a href="#operator">operator</a><a href="https://github.com/a-kash-singh/bolometer">github</a></nav></header>
+<main class="wrap">
+<section class="hero">
+<div class="pills"><a class="pill live" href="https://github.com/a-kash-singh/bolometer/releases">Helm chart and image</a><span class="pill">open source</span></div>
+<h1>The profile from <em>when it was slow</em></h1>
+<p class="lede">By the time you attach pprof, the spike is over. Bolometer is a Kubernetes operator that watches your Go pods, captures pprof profiles when one goes over its CPU or memory threshold, and puts them in S3.</p>
+<div class="cta"><a class="btn main" href="#operator">Install the operator</a><a class="btn" href="#plugin">Just profile one pod</a></div>
+</section>
+
+<section id="plugin">
+<h2>Profile one pod now</h2>
+<p>The kubectl plugin needs no operator, no S3 and no AWS account. It works on any running pod that serves <code>net/http/pprof</code>.</p>
+<div class="two">
+<div><h3>Capture</h3>
+<pre class="box" tabindex="0">go install github.com/a-kash-singh/bolometer/cmd/kubectl-bolometer@latest
+
+kubectl bolometer capture my-pod -n demo</pre>
+<pre class="box" tabindex="0">Capturing heap, cpu, goroutine from demo/my-pod...
+  saved 20270101-155638-my-pod-heap.pprof (1017 bytes)
+  saved 20270101-155708-my-pod-cpu.pprof (159 bytes)
+  saved 20270101-155708-my-pod-goroutine.pprof (1522 bytes)</pre></div>
+<div><h3>Find out why nothing is captured</h3>
+<pre class="box" tabindex="0">kubectl bolometer doctor -n demo</pre>
+<pre class="box" tabindex="0">ProfilingConfig demo/good
+  [ok]   the operator accepted the config
+  [ok]   1 pod(s) selected in namespace "demo"
+  [ok]   my-pod: pprof is reachable
+  [ok]   my-pod: cpu 1% (triggers above 80%), memory 4% (triggers above 90%) of requests
+  [warn] 8 of 8 captured profiles were not uploaded to S3
+         fix: see the events: kubectl describe profilingconfig good -n demo</pre></div>
+</div>
+<p class="note">Output recorded on a test cluster. Names and paths are shortened, and only one pod is shown.</p>
+</section>
+
+<section id="operator">
+<h2>Let the operator do it</h2>
+<div class="two">
+<div><h3>1. Install</h3><p>Needs Kubernetes 1.30 or newer, metrics-server, and a bucket in S3 or an S3-compatible store.</p>
+<pre class="box" tabindex="0">helm repo add bolometer \
+  https://a-kash-singh.github.io/bolometer
+helm install bolometer bolometer/bolometer \
+  -n bolometer-system --create-namespace</pre>
+<p>It also needs permission to write to the bucket: an <a href="https://github.com/a-kash-singh/bolometer/blob/main/docs/IRSA_SETUP.md">IAM role on EKS</a>, or access keys.</p>
+<h3>2. Mark the pods</h3><p>Add this to the pod template of your workload. Set <code>bolometer.io/port</code> if pprof is not on 6060.</p>
+<pre class="box" tabindex="0">annotations:
+  bolometer.io/enabled: "true"</pre></div>
+<div><h3>3. Say when to capture</h3>
+<pre class="box" tabindex="0">apiVersion: bolometer.io/v1alpha1
+kind: ProfilingConfig
+metadata:
+  name: my-app
+  namespace: demo
+spec:
+  selector:
+    labelSelector:
+      app: my-app
+  thresholds:
+    cpuThresholdPercent: 80
+    memoryThresholdPercent: 90
+    cooldownSeconds: 300
+  s3Config:
+    bucket: my-profiles
+    region: us-west-2
+  profileTypes: [heap, cpu, goroutine]</pre>
+<p>Percentages are of the pod's resource requests.</p></div>
+</div></section>
+
+<section>
+<h2>When to use something else</h2>
+<ul class="list">
+<li>You want profiles of everything, all the time, with a UI to compare them: use <a href="https://grafana.com/oss/pyroscope/">Pyroscope</a> or <a href="https://www.parca.dev/">Parca</a>. Bolometer stores plain pprof files and has no UI.</li>
+<li>Your services are not written in Go, or cannot serve pprof.</li>
+<li>Your spikes last only seconds. Usage comes from metrics-server and is checked every 30 seconds by default, so a short spike can be missed.</li>
+</ul>
+</section>
+</main>
+<footer class="foot"><span>bolometer is open source, Apache 2.0 license.</span><a href="https://github.com/a-kash-singh/bolometer">Source and documentation</a><a href="https://a-kash-singh.github.io/#projects">More tools by Akash Singh</a></footer>
+</body>
+</html>

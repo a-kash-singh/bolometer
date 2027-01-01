@@ -10,7 +10,7 @@ Successfully implemented a production-ready Kubernetes operator for intelligent 
 
 ### 1. API Layer (api/v1alpha1/)
 
-- **groupversion_info.go**: API group version definition for `profiling.io/v1alpha1`
+- **groupversion_info.go**: API group version definition for `bolometer.io/v1alpha1`
 - **profilingconfig_types.go**: Complete CRD definition with:
   - Pod selector (namespace, labels)
   - Configurable thresholds (CPU, memory, check interval, cooldown)
@@ -41,7 +41,7 @@ Successfully implemented a production-ready Kubernetes operator for intelligent 
 
 #### Pod Watcher
 - Thread-safe pod tracking
-- Annotation-based pod filtering (`profiling.io/enabled: "true"`)
+- Annotation-based pod filtering (`bolometer.io/enabled: "true"`)
 - Label selector support
 - Cooldown period management
 - Active pod count tracking
@@ -57,7 +57,7 @@ Successfully implemented a production-ready Kubernetes operator for intelligent 
 
 - Port-forward to pod's pprof endpoint
 - Multi-profile type support (heap, CPU, goroutine, mutex)
-- Configurable pprof port via annotation (`profiling.io/port`)
+- Configurable pprof port via annotation (`bolometer.io/port`)
 - Timeout and error handling
 - Proper connection cleanup
 
@@ -242,7 +242,7 @@ Complete Helm chart with:
 - Custom endpoint support
 
 ### Pod Selection
-- Annotation-based (`profiling.io/enabled: "true"`)
+- Annotation-based (`bolometer.io/enabled: "true"`)
 - Label selector support
 - Namespace filtering
 - Running pods only
@@ -334,7 +334,7 @@ kubectl apply -k config/manager/
 ## Usage Example
 
 1. Deploy operator
-2. Annotate target pods: `profiling.io/enabled: "true"`
+2. Annotate target pods: `bolometer.io/enabled: "true"`
 3. Create ProfilingConfig with thresholds and S3 settings
 4. Profiles automatically captured and uploaded
 5. Analyze profiles with `go tool pprof`

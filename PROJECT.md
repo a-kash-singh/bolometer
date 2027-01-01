@@ -144,8 +144,8 @@ Features:
 
 ## Key Annotations
 
-- `profiling.io/enabled: "true"` - Enable profiling for pod
-- `profiling.io/port: "6060"` - Custom pprof port (optional)
+- `bolometer.io/enabled: "true"` - Enable profiling for pod
+- `bolometer.io/port: "6060"` - Custom pprof port (optional)
 
 ## S3 Key Structure
 

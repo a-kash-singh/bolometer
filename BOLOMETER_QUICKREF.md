@@ -36,17 +36,7 @@ kind load docker-image bolometer:latest
 helm install bolometer helm/bolometer -n bolometer-system --create-namespace
 
 # Kubectl
-kubectl apply -f config/
-```
-
-## Key URLs (Once Migrated)
-
-```
-GitHub:     github.com/bolometer-io/bolometer
-Go Module:  github.com/bolometer-io/bolometer
-Docker:     bolometer/operator:latest
-GHCR:       ghcr.io/bolometer-io/bolometer:latest
-Helm:       helm repo add bolometer https://bolometer-io.github.io/charts
+kubectl apply -k config
 ```
 
 ## Naming Conventions
@@ -54,7 +44,7 @@ Helm:       helm repo add bolometer https://bolometer-io.github.io/charts
 | Context | Format | Example |
 |---------|--------|---------|
 | Project name | Bolometer | "Bolometer operator" |
-| Code/URLs | bolometer (lowercase) | github.com/bolometer-io/bolometer |
+| Code/URLs | bolometer (lowercase) | github.com/a-kash-singh/bolometer |
 | Docker image | bolometer | bolometer:latest |
 | Namespace | bolometer-system | kubectl get pods -n bolometer-system |
 | Helm chart | bolometer | helm install bolometer |
@@ -62,17 +52,18 @@ Helm:       helm repo add bolometer https://bolometer-io.github.io/charts
 
 ## What Stays the Same
 
-✅ **CRD Domain**: `profiling.io/v1alpha1`
-✅ **Annotations**: `profiling.io/enabled: "true"`
 ✅ **Kind**: `ProfilingConfig`
-✅ **All existing configs work** - Zero breaking changes!
+
+Note: the API group and annotations are `bolometer.io` (`bolometer.io/v1alpha1`,
+`bolometer.io/enabled`, `bolometer.io/port`). Manifests and pods that still
+use `profiling.io` are not picked up.
 
 ## What Changes
 
 📝 **Project Name**: Profiling Operator → Bolometer
-📝 **Repository**: github.com/bolometer-io/bolometer
+📝 **Repository**: github.com/a-kash-singh/bolometer
 📝 **Images**: bolometer:latest
-📝 **Namespace**: profiling-system → bolometer-system (optional)
+📝 **Namespace**: bolometer-system
 
 ## Core Features
 
@@ -87,7 +78,7 @@ Helm:       helm repo add bolometer https://bolometer-io.github.io/charts
 ## Quick Example
 
 ```yaml
-apiVersion: profiling.io/v1alpha1
+apiVersion: bolometer.io/v1alpha1
 kind: ProfilingConfig
 metadata:
   name: my-app-profiling
@@ -119,8 +110,8 @@ kind: Pod
 metadata:
   name: my-go-app
   annotations:
-    profiling.io/enabled: "true"
-    profiling.io/port: "6060"
+    bolometer.io/enabled: "true"
+    bolometer.io/port: "6060"
 spec:
   containers:
   - name: app
@@ -207,9 +198,8 @@ curl http://localhost:8080/metrics
 ## Documentation
 
 - 📖 **Installation**: `docs/INSTALLATION.md`
-- 🚀 **Quick Start**: `docs/QUICKSTART.md`
+- 🚀 **Quick Start**: `QUICKSTART.md`
 - 🧪 **Testing**: `docs/TESTING_GUIDE.md`
-- 🎨 **Branding**: `BRANDING.md`
 
 ## Elevator Pitch
 
@@ -228,8 +218,8 @@ curl http://localhost:8080/metrics
 
 ## Support
 
-- 📝 GitHub Issues: github.com/bolometer-io/bolometer/issues
-- 💬 Discussions: github.com/bolometer-io/bolometer/discussions
+- 📝 GitHub Issues: github.com/a-kash-singh/bolometer/issues
+- 💬 Discussions: github.com/a-kash-singh/bolometer/discussions
 - 📧 Email: [TBD]
 
 ## License
