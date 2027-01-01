@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+# The job names are required status checks on main. Renaming one here means
+# renaming it in the branch protection rule too.
+jobs:
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Check formatting and go.mod
+        run: |
+          test -z "$(gofmt -l . | tee /dev/stderr)"
+          go mod tidy -diff
+      - run: go build ./...
+      - run: go vet ./...
+      - run: go test -race ./... -coverprofile=cover.out
+      - name: Check total coverage
+        env:
+          MIN_COVERAGE: "75"
+        run: |
+          go tool cover -func=cover.out | awk -v min="$MIN_COVERAGE" '
+            /^total:/ { found = 1; pct = $3 + 0 }
+            END {
+              printf "total coverage %.1f%%, minimum %s%%\n", pct, min
+              exit !(found && pct >= min + 0)
+            }'
+
+  docker:
+    name: Docker build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build .
+      - run: docker build examples/sample-app
+
+  manifests:
+    name: Manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint and render the Helm chart
+        run: |
+          for values in values values-aws values-minio; do
+            helm lint helm/bolometer -f "helm/bolometer/$values.yaml"
+            helm template bolometer helm/bolometer -n bolometer-system -f "helm/bolometer/$values.yaml" > /dev/null
+          done
+      - run: kubectl kustomize config > /dev/null
+      - run: for script in *.sh; do bash -n "$script"; done
+
+  e2e:
+    name: End-to-end
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: ./e2e-local.sh

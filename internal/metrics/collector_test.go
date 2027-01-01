@@ -1,9 +1,21 @@
 package metrics
 
 import (
+	"context"
+	"encoding/json"
+	"math"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"strings"
 	"testing"
 
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/rest"
+	"k8s.io/metrics/pkg/apis/metrics/v1beta1"
+	metricsv "k8s.io/metrics/pkg/client/clientset/versioned"
 )
 
 func TestCheckThresholds(t *testing.T) {
@@ -75,98 +87,89 @@ func TestCheckThresholds(t *testing.T) {
 			}
 
 			if tt.expectExceeded && tt.expectReason != "" {
-				if len(reason) == 0 {
-					t.Errorf("expected reason to contain something, got empty")
+				if !strings.HasPrefix(reason, tt.expectReason) {
+					t.Errorf("reason %q does not name %s", reason, tt.expectReason)
 				}
 			}
 		})
 	}
 }
 
-func TestCalculateMetrics(t *testing.T) {
-	tests := []struct {
-		name          string
-		cpuUsage      string
-		memUsage      string
-		cpuRequest    string
-		memRequest    string
-		expectedCPU   float64
-		expectedMem   float64
-		expectZeroCPU bool
-		expectZeroMem bool
-	}{
-		{
-			name:          "Normal usage",
-			cpuUsage:      "500m",
-			memUsage:      "256Mi",
-			cpuRequest:    "1000m",
-			memRequest:    "512Mi",
-			expectedCPU:   50,
-			expectedMem:   50,
-			expectZeroCPU: false,
-			expectZeroMem: false,
-		},
-		{
-			name:          "High CPU usage",
-			cpuUsage:      "800m",
-			memUsage:      "100Mi",
-			cpuRequest:    "1000m",
-			memRequest:    "512Mi",
-			expectedCPU:   80,
-			expectedMem:   19.53125,
-			expectZeroCPU: false,
-			expectZeroMem: false,
-		},
-		{
-			name:          "Zero requests",
-			cpuUsage:      "500m",
-			memUsage:      "256Mi",
-			cpuRequest:    "0",
-			memRequest:    "0",
-			expectZeroCPU: true,
-			expectZeroMem: true,
-		},
+func list(cpu, memory string) corev1.ResourceList {
+	l := corev1.ResourceList{}
+	if cpu != "" {
+		l[corev1.ResourceCPU] = resource.MustParse(cpu)
 	}
+	if memory != "" {
+		l[corev1.ResourceMemory] = resource.MustParse(memory)
+	}
+	return l
+}
 
+// Usage is the sum over all containers, as a percentage of the summed
+// requests. These numbers decide when a pod is profiled.
+func TestGetPodMetrics(t *testing.T) {
+	tests := []struct {
+		name            string
+		usage, requests []corev1.ResourceList
+		wantCPU         float64
+		wantMemory      float64
+		wantMissing     []string
+	}{
+		{"one container", []corev1.ResourceList{list("500m", "256Mi")}, []corev1.ResourceList{list("1", "1Gi")}, 50, 25, nil},
+		{"above the request", []corev1.ResourceList{list("3", "1Gi")}, []corev1.ResourceList{list("2", "512Mi")}, 150, 200, nil},
+		{"containers are summed", []corev1.ResourceList{list("300m", "100Mi"), list("100m", "100Mi")},
+			[]corev1.ResourceList{list("500m", "300Mi"), list("300m", "100Mi")}, 50, 50, nil},
+		{"no cpu request", []corev1.ResourceList{list("500m", "256Mi")}, []corev1.ResourceList{list("", "512Mi")}, 0, 50, []string{"cpu"}},
+		{"zero requests", []corev1.ResourceList{list("500m", "256Mi")}, []corev1.ResourceList{list("0", "0")}, 0, 0, []string{"cpu", "memory"}},
+	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// This test would require mock metrics client
-			// For now, just test the percentage calculation logic
-
-			cpuUsage := resource.MustParse(tt.cpuUsage)
-			memUsage := resource.MustParse(tt.memUsage)
-			cpuRequest := resource.MustParse(tt.cpuRequest)
-			memRequest := resource.MustParse(tt.memRequest)
-
-			var cpuPercent, memPercent float64
-
-			if !cpuRequest.IsZero() {
-				cpuPercent = float64(cpuUsage.MilliValue()) / float64(cpuRequest.MilliValue()) * 100
+			pod := &corev1.Pod{}
+			for _, r := range tt.requests {
+				pod.Spec.Containers = append(pod.Spec.Containers, corev1.Container{Resources: corev1.ResourceRequirements{Requests: r}})
 			}
-
-			if !memRequest.IsZero() {
-				memPercent = float64(memUsage.Value()) / float64(memRequest.Value()) * 100
+			reply := v1beta1.PodMetrics{TypeMeta: metav1.TypeMeta{APIVersion: "metrics.k8s.io/v1beta1", Kind: "PodMetrics"}}
+			for _, u := range tt.usage {
+				reply.Containers = append(reply.Containers, v1beta1.ContainerMetrics{Usage: u})
 			}
+			c := newTestCollector(t, func(w http.ResponseWriter, r *http.Request) {
+				if want := "/apis/metrics.k8s.io/v1beta1/namespaces/shop/pods/app-0"; r.URL.Path != want {
+					t.Errorf("requested %s, want %s", r.URL.Path, want)
+				}
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(reply)
+			})
 
-			if tt.expectZeroCPU {
-				if cpuPercent != 0 {
-					t.Errorf("expected CPU percent to be 0, got %f", cpuPercent)
-				}
-			} else {
-				if cpuPercent < tt.expectedCPU-1 || cpuPercent > tt.expectedCPU+1 {
-					t.Errorf("expected CPU percent ~%f, got %f", tt.expectedCPU, cpuPercent)
-				}
+			got, err := c.GetPodMetrics(context.Background(), "shop", "app-0", pod)
+			if err != nil {
+				t.Fatal(err)
 			}
-
-			if tt.expectZeroMem {
-				if memPercent != 0 {
-					t.Errorf("expected memory percent to be 0, got %f", memPercent)
-				}
-			} else {
-				if memPercent < tt.expectedMem-1 || memPercent > tt.expectedMem+1 {
-					t.Errorf("expected memory percent ~%f, got %f", tt.expectedMem, memPercent)
-				}
+			if math.Abs(got.CPUUsagePercent-tt.wantCPU) > 0.01 || math.Abs(got.MemoryUsagePercent-tt.wantMemory) > 0.01 {
+				t.Errorf("cpu %.2f%%, memory %.2f%%; want %.2f%%, %.2f%%", got.CPUUsagePercent, got.MemoryUsagePercent, tt.wantCPU, tt.wantMemory)
+			}
+			if missing := MissingRequests(pod); !reflect.DeepEqual(missing, tt.wantMissing) {
+				t.Errorf("MissingRequests = %v, want %v", missing, tt.wantMissing)
 			}
 		})
 	}
+}
+
+// Without metrics there must be an error, not 0% usage.
+func TestGetPodMetrics_Unavailable(t *testing.T) {
+	c := newTestCollector(t, func(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) })
+	if got, err := c.GetPodMetrics(context.Background(), "shop", "app-0", &corev1.Pod{}); err == nil {
+		t.Errorf("got %+v and no error", got)
+	}
+}
+
+func newTestCollector(t *testing.T, h http.HandlerFunc) *Collector {
+	t.Helper()
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+	client, err := metricsv.NewForConfig(&rest.Config{Host: srv.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return NewCollector(client)
 }

@@ -393,23 +393,17 @@ success "ProfilingConfig applied"
 # ── Step 7: Verify ─────────────────────────────────────────────────────────────
 step "7/7  Waiting for profiles to appear in MinIO"
 
-info "Waiting up to ${TIMEOUT_SECONDS}s for operator to capture profiles..."
+info "Waiting up to ${TIMEOUT_SECONDS}s for the operator to upload a profile..."
 
-CAPTURED=false
+# The operator counts an upload only after the S3 server accepted it.
+UPLOADED=false
 deadline=$((SECONDS + TIMEOUT_SECONDS))
 
 while [[ $SECONDS -lt $deadline ]]; do
-  # Check operator logs for profile capture
-  if kubectl logs -n "$NAMESPACE" -l app=bolometer --since=2m 2>/dev/null | grep -qiE "captured|uploaded|on-demand|profile"; then
-    CAPTURED=true
-    break
-  fi
-
-  # Also check the ProfilingConfig status
   TOTAL=$(kubectl get profilingconfig e2e-test -n "$DEMO_NAMESPACE" \
-    -o jsonpath='{.status.totalProfiles}' 2>/dev/null || echo "0")
-  if [[ "$TOTAL" != "0" && "$TOTAL" != "" ]]; then
-    CAPTURED=true
+    -o jsonpath='{.status.totalUploads}' 2>/dev/null || true)
+  if [[ "${TOTAL:-0}" -gt 0 ]]; then
+    UPLOADED=true
     break
   fi
 
@@ -455,12 +449,11 @@ fi
 kill $PF_PID 2>/dev/null || true
 
 echo ""
-if [[ "$CAPTURED" == "true" ]]; then
-  success "PASS: Operator captured profiles"
+if [[ "$UPLOADED" == "true" ]]; then
+  success "PASS: Operator captured and uploaded profiles"
 else
-  warn "Profiles not yet detected in logs — operator may need more time or metrics-server"
-  warn "Run: kubectl logs -n $NAMESPACE -l app=bolometer -f"
-  warn "Note: Threshold-based profiling requires metrics-server. On-demand should work regardless."
+  error "FAIL: No profile was uploaded within ${TIMEOUT_SECONDS}s"
+  kubectl get events -n "$DEMO_NAMESPACE" --field-selector involvedObject.kind=ProfilingConfig || true
 fi
 
 echo ""
@@ -495,3 +488,5 @@ else
   echo "  To clean up when done:"
   echo "    kind delete cluster --name $CLUSTER_NAME"
 fi
+
+[[ "$UPLOADED" == "true" ]]
