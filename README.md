@@ -171,7 +171,7 @@ Features:
 
 - Kubernetes 1.30+
 - Go 1.26+ (for development)
-- metrics-server installed in the cluster
+- metrics-server installed in the cluster (or `usageSource: kubelet`)
 - S3 bucket for profile storage
 - IAM role with S3 write permissions (for IRSA)
 
@@ -307,6 +307,31 @@ func main() {
 
 - `bolometer.io/enabled: "true"` - Enable profiling for pod
 - `bolometer.io/port: "6060"` - Custom pprof port (optional)
+
+### Catching Shorter Spikes
+
+By default usage comes from metrics-server and is checked every 30 seconds. To
+notice a spike sooner, read it from the kubelets and check more often:
+
+```bash
+helm upgrade bolometer bolometer/bolometer -n bolometer-system --reuse-values \
+  --set usageSource=kubelet
+```
+
+```yaml
+thresholds:
+  checkIntervalSeconds: 5
+```
+
+On a test cluster, CPU bursts were noticed after 22 seconds (median, 35 at most)
+this way, and after 51 seconds (71 at most) with the defaults. The kubelet takes
+a new reading only every 10 to 15 seconds, so bursts of a few seconds can still
+be missed.
+
+This gives the operator `get` on `nodes/metrics`, and it must be able to reach
+port 10250 of the nodes. If the kubelets use self-signed certificates (kind,
+kubeadm by default), also set `kubelet.insecureTLS=true`. metrics-server is then
+not needed.
 
 ### ProfilingConfig Resource
 

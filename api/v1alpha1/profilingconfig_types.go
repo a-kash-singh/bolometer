@@ -53,7 +53,7 @@ type ThresholdConfig struct {
 
 	// CheckIntervalSeconds is how often to check metrics
 	// +kubebuilder:default=30
-	// +kubebuilder:validation:Minimum=10
+	// +kubebuilder:validation:Minimum=5
 	CheckIntervalSeconds int `json:"checkIntervalSeconds,omitempty"`
 
 	// CooldownSeconds is the cooldown period after capturing a profile

@@ -34,6 +34,10 @@ spec:
         {{- if .Values.leaderElection.enabled }}
         - --leader-elect
         {{- end }}
+        - --usage-source={{ .Values.usageSource }}
+        {{- if .Values.kubelet.insecureTLS }}
+        - --kubelet-insecure-tls
+        {{- end }}
         env:
         # AWS region — always injected so the AWS SDK picks up the right region
         - name: AWS_REGION

@@ -16,6 +16,7 @@ import (
 
 	profilingv1alpha1 "github.com/a-kash-singh/bolometer/api/v1alpha1"
 	"github.com/a-kash-singh/bolometer/internal/controller"
+	"github.com/a-kash-singh/bolometer/internal/metrics"
 )
 
 var (
@@ -32,12 +33,19 @@ func main() {
 	var metricsAddr string
 	var enableLeaderElection bool
 	var probeAddr string
+	var usageSource string
+	var kubeletInsecureTLS bool
 
 	flag.StringVar(&metricsAddr, "metrics-bind-address", ":8080", "The address the metric endpoint binds to.")
 	flag.StringVar(&probeAddr, "health-probe-bind-address", ":8081", "The address the probe endpoint binds to.")
 	flag.BoolVar(&enableLeaderElection, "leader-elect", false,
 		"Enable leader election for controller manager. "+
 			"Enabling this will ensure there is only one active controller manager.")
+
+	flag.StringVar(&usageSource, "usage-source", "metrics-server",
+		"Where pod usage is read from: metrics-server, or kubelet, which shows a change sooner and needs get on nodes/metrics.")
+	flag.BoolVar(&kubeletInsecureTLS, "kubelet-insecure-tls", false,
+		"Do not verify the kubelets' serving certificates. Only for clusters where they are self-signed.")
 
 	opts := zap.Options{
 		Development: true,
@@ -77,13 +85,27 @@ func main() {
 	}
 
 	// Setup reconciler
-	if err = controller.NewProfilingConfigReconciler(
+	reconciler := controller.NewProfilingConfigReconciler(
 		mgr.GetClient(),
 		mgr.GetScheme(),
 		clientset,
 		metricsClient,
 		restConfig,
-	).SetupWithManager(mgr); err != nil {
+	)
+	switch usageSource {
+	case "metrics-server":
+	case "kubelet":
+		kubelets, err := metrics.NewKubeletCollector(restConfig, kubeletInsecureTLS)
+		if err != nil {
+			setupLog.Error(err, "unable to create kubelet client")
+			os.Exit(1)
+		}
+		reconciler.UseUsageSource(kubelets)
+	default:
+		setupLog.Error(nil, "unknown --usage-source, use metrics-server or kubelet", "value", usageSource)
+		os.Exit(1)
+	}
+	if err = reconciler.SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "ProfilingConfig")
 		os.Exit(1)
 	}

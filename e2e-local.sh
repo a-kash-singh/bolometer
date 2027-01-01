@@ -412,6 +412,26 @@ while [[ $SECONDS -lt $deadline ]]; do
 done
 echo ""
 
+# The same with usage read from the kubelets. The demo app is always above its
+# 1% thresholds, so a capture for that reason must follow.
+KUBELET_OK=false
+if [[ "$UPLOADED" == "true" ]]; then
+  info "Switching to usageSource=kubelet..."
+  helm upgrade bolometer ./helm/bolometer --namespace "$NAMESPACE" --reuse-values \
+    --set usageSource=kubelet --set kubelet.insecureTLS=true --wait --timeout=90s >/dev/null
+  deadline=$((SECONDS + 90))
+  while [[ $SECONDS -lt $deadline ]]; do
+    if kubectl logs -n "$NAMESPACE" deployment/bolometer 2>/dev/null \
+      | grep "Threshold exceeded, capturing profile" >/dev/null; then
+      KUBELET_OK=true
+      break
+    fi
+    printf "."
+    sleep 3
+  done
+  echo ""
+fi
+
 # ── Summary ────────────────────────────────────────────────────────────────────
 echo ""
 echo "  ─────────────────────────────────────────────────────────────────────────"
@@ -451,6 +471,11 @@ kill $PF_PID 2>/dev/null || true
 echo ""
 if [[ "$UPLOADED" == "true" ]]; then
   success "PASS: Operator captured and uploaded profiles"
+  if [[ "$KUBELET_OK" == "true" ]]; then
+    success "PASS: Threshold capture with usage from the kubelet"
+  else
+    error "FAIL: No threshold capture with usageSource=kubelet within 90s"
+  fi
 else
   error "FAIL: No profile was uploaded within ${TIMEOUT_SECONDS}s"
   kubectl get events -n "$DEMO_NAMESPACE" --field-selector involvedObject.kind=ProfilingConfig || true
@@ -489,4 +514,4 @@ else
   echo "    kind delete cluster --name $CLUSTER_NAME"
 fi
 
-[[ "$UPLOADED" == "true" ]]
+[[ "$UPLOADED" == "true" && "$KUBELET_OK" == "true" ]]
