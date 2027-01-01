@@ -36,17 +36,7 @@ kind load docker-image bolometer:latest
 helm install bolometer helm/bolometer -n bolometer-system --create-namespace
 
 # Kubectl
-kubectl apply -f config/
-```
-
-## Key URLs (Once Migrated)
-
-```
-GitHub:     github.com/bolometer-io/bolometer
-Go Module:  github.com/bolometer-io/bolometer
-Docker:     bolometer/operator:latest
-GHCR:       ghcr.io/bolometer-io/bolometer:latest
-Helm:       helm repo add bolometer https://bolometer-io.github.io/charts
+kubectl apply -k config
 ```
 
 ## Naming Conventions
@@ -54,7 +44,7 @@ Helm:       helm repo add bolometer https://bolometer-io.github.io/charts
 | Context | Format | Example |
 |---------|--------|---------|
 | Project name | Bolometer | "Bolometer operator" |
-| Code/URLs | bolometer (lowercase) | github.com/bolometer-io/bolometer |
+| Code/URLs | bolometer (lowercase) | github.com/a-kash-singh/bolometer |
 | Docker image | bolometer | bolometer:latest |
 | Namespace | bolometer-system | kubectl get pods -n bolometer-system |
 | Helm chart | bolometer | helm install bolometer |
@@ -71,7 +61,7 @@ use `profiling.io` are not picked up.
 ## What Changes
 
 📝 **Project Name**: Profiling Operator → Bolometer
-📝 **Repository**: github.com/bolometer-io/bolometer
+📝 **Repository**: github.com/a-kash-singh/bolometer
 📝 **Images**: bolometer:latest
 📝 **Namespace**: bolometer-system
 
@@ -208,9 +198,8 @@ curl http://localhost:8080/metrics
 ## Documentation
 
 - 📖 **Installation**: `docs/INSTALLATION.md`
-- 🚀 **Quick Start**: `docs/QUICKSTART.md`
+- 🚀 **Quick Start**: `QUICKSTART.md`
 - 🧪 **Testing**: `docs/TESTING_GUIDE.md`
-- 🎨 **Branding**: `BRANDING.md`
 
 ## Elevator Pitch
 
@@ -229,8 +218,8 @@ curl http://localhost:8080/metrics
 
 ## Support
 
-- 📝 GitHub Issues: github.com/bolometer-io/bolometer/issues
-- 💬 Discussions: github.com/bolometer-io/bolometer/discussions
+- 📝 GitHub Issues: github.com/a-kash-singh/bolometer/issues
+- 💬 Discussions: github.com/a-kash-singh/bolometer/discussions
 - 📧 Email: [TBD]
 
 ## License

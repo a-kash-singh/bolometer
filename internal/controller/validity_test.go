@@ -94,8 +94,8 @@ func TestValidity_EventsOnTransitionsOnly(t *testing.T) {
 
 	h.reconcile()
 	expectEvents(t, "valid from the start", h.events())
-	if c := h.ready(); c == nil || c.Status != metav1.ConditionTrue || c.Reason != ReasonMonitoring {
-		t.Fatalf("Ready after creation = %+v, want True/%s", c, ReasonMonitoring)
+	if c := h.ready(); c == nil || c.Status != metav1.ConditionTrue || c.Reason != ReasonNoMatchingPods {
+		t.Fatalf("Ready after creation = %+v, want True/%s", c, ReasonNoMatchingPods)
 	}
 
 	h.edit(func(s *profilingv1alpha1.ProfilingConfigSpec) { s.S3Config.Bucket = "" })

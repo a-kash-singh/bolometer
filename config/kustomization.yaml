@@ -1,0 +1,10 @@
+# Everything needed to run the operator: kubectl apply -k config
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+- crd/bolometer.io_profilingconfigs.yaml
+- rbac/service_account.yaml
+- rbac/role.yaml
+- rbac/role_binding.yaml
+- manager

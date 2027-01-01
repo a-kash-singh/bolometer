@@ -27,7 +27,8 @@ type ProfilingConfigSpec struct {
 
 // PodSelector defines how to select target pods for profiling
 type PodSelector struct {
-	// Namespace to watch for pods. If empty, watches all namespaces
+	// Namespace to watch for pods. If empty, the ProfilingConfig's
+	// own namespace is used
 	// +optional
 	Namespace string `json:"namespace,omitempty"`
 
@@ -92,8 +93,13 @@ type S3Configuration struct {
 }
 
 // ProfilingConfigStatus defines the observed state of ProfilingConfig
+//
+// The counters must stay optional in the CRD: the controller patches
+// activePods and conditions on their own, before any counter exists, and the
+// API server rejects a status that lacks a required field.
 type ProfilingConfigStatus struct {
 	// ActivePods is the number of pods currently being monitored
+	// +optional
 	ActivePods int `json:"activePods"`
 
 	// LastProfileTime is the timestamp of the last profile capture
@@ -101,9 +107,11 @@ type ProfilingConfigStatus struct {
 	LastProfileTime *metav1.Time `json:"lastProfileTime,omitempty"`
 
 	// TotalProfiles is the total number of profiles captured
+	// +optional
 	TotalProfiles int64 `json:"totalProfiles"`
 
 	// TotalUploads is the total number of successful uploads to S3
+	// +optional
 	TotalUploads int64 `json:"totalUploads"`
 
 	// Conditions represent the latest available observations of the ProfilingConfig's state
@@ -113,10 +121,14 @@ type ProfilingConfigStatus struct {
 
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
-// +kubebuilder:resource:scope=Namespaced,shortName=pc
+// +kubebuilder:resource:scope=Namespaced,shortName=pc;pcfg
+// +kubebuilder:printcolumn:name="Ready",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].status`
+// +kubebuilder:printcolumn:name="Reason",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].reason`
 // +kubebuilder:printcolumn:name="Active Pods",type=integer,JSONPath=`.status.activePods`
 // +kubebuilder:printcolumn:name="Total Profiles",type=integer,JSONPath=`.status.totalProfiles`
 // +kubebuilder:printcolumn:name="Total Uploads",type=integer,JSONPath=`.status.totalUploads`
+// +kubebuilder:printcolumn:name="Last Profile",type=date,JSONPath=`.status.lastProfileTime`
+// +kubebuilder:printcolumn:name="Message",type=string,priority=1,JSONPath=`.status.conditions[?(@.type=="Ready")].message`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // ProfilingConfig is the Schema for the profilingconfigs API

@@ -15,6 +15,30 @@ Bolometer is a Kubernetes operator that captures Go pprof profiles when your app
 - **Cooldown Period**: Prevents excessive profiling with configurable cooldown
 - **Label Selection**: Filter target pods by namespace and labels
 
+- **kubectl Plugin**: Capture profiles to your machine, and find out why a pod isn't being profiled
+
+## Try it in a minute
+
+The kubectl plugin needs no operator, no S3 and no AWS account. It works on
+any running pod that serves `net/http/pprof`:
+
+```bash
+go install github.com/a-kash-singh/bolometer/cmd/kubectl-bolometer@latest
+
+kubectl bolometer capture my-pod -n my-namespace --types heap,goroutine
+```
+
+The profiles are saved in the current directory (`-o` changes that). Use
+`--port` if pprof isn't on port 6060. Adding `cpu` to `--types` takes 30
+seconds.
+
+Once the operator is installed, `doctor` checks the annotation, pprof endpoint,
+resource requests and metrics behind each ProfilingConfig, and says what to fix:
+
+```bash
+kubectl bolometer doctor -n my-namespace
+```
+
 ## Project Structure
 
 ```
@@ -185,17 +209,10 @@ kubectl apply -f config/samples/profiling_v1alpha1_profilingconfig.yaml
 
 ### Using kubectl
 
-1. Install CRDs and RBAC:
+Install the CRD, RBAC and operator:
 
 ```bash
-kubectl apply -f config/crd/
-kubectl apply -f config/rbac/
-```
-
-2. Deploy the operator:
-
-```bash
-kubectl apply -f config/manager/
+kubectl apply -k config
 ```
 
 ## Configuration
@@ -485,10 +502,12 @@ Profiling activity is reported per ProfilingConfig instead:
 
 - Status: `activePods`, `totalProfiles` (profiles captured), `totalUploads`
   (profiles stored in S3), `lastProfileTime`, and the `Ready` condition
-- Events: `InvalidConfig` (Warning) and `ConfigValid` (Normal)
+- The `Ready` condition's message says what is monitored, or why nothing is
+  (`kubectl get profilingconfig -o wide` shows it)
+- Events: `InvalidConfig` and `CaptureFailed` (Warning), `ConfigValid` (Normal)
 
 ```bash
-kubectl get profilingconfig -A     # active pods, profiles, uploads
+kubectl get profilingconfig -A     # ready, active pods, profiles, uploads (short name: pcfg)
 kubectl describe profilingconfig <name> -n <namespace>
 ```
 
@@ -529,6 +548,9 @@ Once the spec is fixed, monitoring resumes, `Ready` returns to `True`, and a
 `Normal` event with reason `ConfigValid` confirms the fix.
 
 ### Profiles not being captured
+
+Run `kubectl bolometer doctor -n <namespace>` first: it makes the checks below
+for you. By hand:
 
 1. Check pod has the annotation:
    ```bash

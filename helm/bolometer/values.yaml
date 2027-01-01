@@ -2,9 +2,9 @@
 
 # Operator image configuration
 image:
-  repository: bolometer
+  repository: ghcr.io/a-kash-singh/bolometer
   pullPolicy: IfNotPresent
-  tag: "latest"
+  tag: ""   # defaults to the chart's appVersion
 
 imagePullSecrets: []
 

@@ -52,8 +52,8 @@ helm upgrade --install bolometer ./helm/bolometer \
 
 | Value | Default | Description |
 |---|---|---|
-| `image.repository` | `bolometer` | Image repository |
-| `image.tag` | `latest` | Image tag |
+| `image.repository` | `ghcr.io/a-kash-singh/bolometer` | Image repository |
+| `image.tag` | `""` | Image tag; defaults to the chart's `appVersion` |
 | `image.pullPolicy` | `IfNotPresent` | Pull policy |
 | `replicaCount` | `1` | Operator replicas |
 | `leaderElection.enabled` | `true` | Disable for single-node / testing |

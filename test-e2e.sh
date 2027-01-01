@@ -81,21 +81,10 @@ cd ../..
 success "Sample app built successfully"
 echo ""
 
-# Install CRDs
-info "Installing CRDs..."
-kubectl apply -f config/crd/ || error "Failed to install CRDs"
-success "CRDs installed"
-echo ""
-
-# Install RBAC
-info "Installing RBAC..."
-kubectl apply -f config/rbac/ || error "Failed to install RBAC"
-success "RBAC installed"
-echo ""
-
-# Deploy operator
+# Deploy the CRD, RBAC and operator, running the image built above
 info "Deploying operator..."
-kubectl apply -f config/manager/ || error "Failed to deploy operator"
+kubectl apply -k config || error "Failed to deploy operator"
+kubectl set image deployment/bolometer manager=bolometer:test -n $OPERATOR_NS || error "Failed to set the operator image"
 success "Operator deployed"
 echo ""
 

@@ -75,6 +75,12 @@ const (
 	// ReasonConfigValid is the reason of the event emitted when an invalid
 	// config has been fixed.
 	ReasonConfigValid = "ConfigValid"
+	// ReasonNoMatchingPods is the reason of a True Ready condition while the
+	// config is valid but selects no pods; the message says why.
+	ReasonNoMatchingPods = "NoMatchingPods"
+	// ReasonCaptureFailed is the reason of the event emitted when a capture
+	// or its upload fails.
+	ReasonCaptureFailed = "CaptureFailed"
 )
 
 // podMetricsGetter is implemented by *metrics.Collector.
@@ -328,12 +334,13 @@ func (r *ProfilingConfigReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 	wasInvalid, _ := r.lastValidity(config)
 
 	// List matching pods
-	pods, err := r.podWatcher.ListMatchingPods(ctx, config)
+	selection, err := r.podWatcher.SelectPods(ctx, config)
 	if err != nil {
 		logger.Error(err, "Failed to list pods")
 		return ctrl.Result{}, err
 	}
 
+	pods := selection.Matching
 	logger.Info("Found matching pods", "count", len(pods))
 
 	// Track exactly the matching pods for this config. Pods that were
@@ -345,7 +352,10 @@ func (r *ProfilingConfigReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		Type:    ConditionReady,
 		Status:  metav1.ConditionTrue,
 		Reason:  ReasonMonitoring,
-		Message: "Configuration is valid; monitoring matching pods",
+		Message: selection.Summary(),
+	}
+	if len(pods) == 0 {
+		ready.Reason = ReasonNoMatchingPods
 	}
 	if err := r.patchStatus(ctx, config, len(pods), ready); err != nil {
 		logger.Error(err, "Failed to update status")
@@ -719,6 +729,12 @@ func (r *ProfilingConfigReconciler) startCapture(ctx context.Context, m *configM
 		if err != nil {
 			logger.Error(err, "Failed to capture and upload profiles", "pod", pod.Name, "reason", reason,
 				"profiles", res.Profiles, "uploaded", res.Uploaded)
+			// A cancelled monitor (config deleted, operator stopping) is
+			// not a failure the user can act on.
+			if ctx.Err() == nil {
+				r.event(config, corev1.EventTypeWarning, ReasonCaptureFailed,
+					fmt.Sprintf("Pod %s/%s: %v", pod.Namespace, pod.Name, err))
+			}
 			return
 		}
 		if threshold {
