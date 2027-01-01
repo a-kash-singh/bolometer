@@ -3,8 +3,14 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -98,5 +104,58 @@ func TestDoctor(t *testing.T) {
 				t.Errorf("output lacks %q:\n%s", tt.want, out.String())
 			}
 		})
+	}
+}
+
+// Mistakes end in an error that says what is wrong, before anything is
+// captured or written.
+func TestRun_Mistakes(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The namespace comes from the kubeconfig context.
+		if r.URL.Path != "/api/v1/namespaces/shop/pods/pending" {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusNotFound)
+			_ = json.NewEncoder(w).Encode(metav1.Status{TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "Status"},
+				Status: metav1.StatusFailure, Reason: metav1.StatusReasonNotFound, Code: http.StatusNotFound, Message: "pod not found"})
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(corev1.Pod{TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "Pod"},
+			ObjectMeta: metav1.ObjectMeta{Name: "pending", Namespace: "shop"}, Status: corev1.PodStatus{Phase: corev1.PodPending}})
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	kubeconfig := filepath.Join(dir, "config")
+	if err := os.WriteFile(kubeconfig, []byte(fmt.Sprintf(`{"apiVersion":"v1","kind":"Config","current-context":"c",
+"clusters":[{"name":"c","cluster":{"server":%q}}],"users":[{"name":"u","user":{}}],
+"contexts":[{"name":"c","context":{"cluster":"c","user":"u","namespace":"shop"}}]}`, srv.URL)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	output := filepath.Join(dir, "out")
+	for _, tt := range []struct {
+		args string
+		want string
+	}{
+		{"profile", `unknown command "profile"`},
+		{"capture", "expected one name, got 0"},
+		{"capture a b", "expected one name, got 2"},
+		{"capture pending --types memory", `unknown profile type "memory"`},
+		{"capture pending --port 70000", "not a valid port"},
+		{"capture pending", "pod pending is Pending, not Running"},
+		{"capture gone", "pod not found"},
+		{"capture pending --context other", "context was not found for specified context: other"},
+	} {
+		args := strings.Fields(tt.args)
+		if args[0] == "capture" {
+			args = append(args, "--kubeconfig", kubeconfig, "-o", output)
+		}
+		var out bytes.Buffer
+		err := run(context.Background(), args, &out)
+		if err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%s: err = %v, want %q", tt.args, err, tt.want)
+		}
+	}
+	if _, err := os.Stat(output); !os.IsNotExist(err) {
+		t.Errorf("the output directory was created: %v", err)
 	}
 }
