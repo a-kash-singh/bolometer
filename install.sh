@@ -14,7 +14,7 @@ NC='\033[0m' # No Color
 
 # Default values
 NAMESPACE="bolometer-system"
-IMAGE="ghcr.io/a-kash-singh/bolometer:0.2.0"
+IMAGE="ghcr.io/a-kash-singh/bolometer:0.3.0"
 INSTALL_MODE="kubectl"
 SKIP_AWS_VALIDATION="false"
 USE_LOCALSTACK="false"

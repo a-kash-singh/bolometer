@@ -1,5 +1,8 @@
 # Google Cloud Storage Setup
 
+> **Experimental:** tested against a fake storage server, not yet on a real
+> Google Cloud project. Please open an issue if something does not work.
+
 On GKE, Bolometer uploads to Cloud Storage with Workload Identity. There are no
 keys to create or store.
 

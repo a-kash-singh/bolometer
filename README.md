@@ -14,7 +14,7 @@ Bolometer is a Kubernetes operator that captures Go pprof profiles when a pod go
 - **On-demand Profiling**: Continuous profiling at configurable intervals (30-60 seconds)
 - **Multiple Profile Types**: Supports heap, CPU, goroutine, and mutex profiles
 - **S3 Integration**: Uploads profiles to S3 with structured naming and metadata
-- **Google Cloud Storage**: Uploads with Workload Identity on GKE, see the [setup guide](docs/GCS_SETUP.md)
+- **Google Cloud Storage (experimental)**: Uploads with Workload Identity on GKE, see the [setup guide](docs/GCS_SETUP.md)
 - **IRSA Support**: Uses IAM Roles for Service Accounts for secure AWS authentication
 - **Annotation-based**: Target pods using `bolometer.io/enabled: "true"` annotation
 - **Cooldown Period**: Prevents excessive profiling with configurable cooldown
