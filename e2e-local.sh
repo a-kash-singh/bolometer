@@ -413,16 +413,22 @@ done
 echo ""
 
 # The same with usage read from the kubelets. The demo app is always above its
-# 1% thresholds, so a capture for that reason must follow.
+# 1% thresholds, so a capture for that reason must follow,
+# and a notification, which is only sent for threshold captures.
 KUBELET_OK=false
 if [[ "$UPLOADED" == "true" ]]; then
-  info "Switching to usageSource=kubelet..."
+  info "Switching to usageSource=kubelet, with notifications..."
+  # The demo app answers any request with 200, which will do as a webhook.
+  kubectl create secret generic bolometer-webhook -n "$NAMESPACE" \
+    --from-literal=url="http://demo-go-app.${DEMO_NAMESPACE}:8080/" \
+    --dry-run=client -o yaml | kubectl apply -f -
   helm upgrade bolometer ./helm/bolometer --namespace "$NAMESPACE" --reuse-values \
-    --set usageSource=kubelet --set kubelet.insecureTLS=true --wait --timeout=90s >/dev/null
+    --set usageSource=kubelet --set kubelet.insecureTLS=true \
+    --set notifications.webhookSecret=bolometer-webhook --wait --timeout=90s >/dev/null
   deadline=$((SECONDS + 90))
   while [[ $SECONDS -lt $deadline ]]; do
     if kubectl logs -n "$NAMESPACE" deployment/bolometer 2>/dev/null \
-      | grep "Threshold exceeded, capturing profile" >/dev/null; then
+      | grep "Sent the notification" >/dev/null; then
       KUBELET_OK=true
       break
     fi
@@ -472,9 +478,9 @@ echo ""
 if [[ "$UPLOADED" == "true" ]]; then
   success "PASS: Operator captured and uploaded profiles"
   if [[ "$KUBELET_OK" == "true" ]]; then
-    success "PASS: Threshold capture with usage from the kubelet"
+    success "PASS: Threshold capture with usage from the kubelet, and its notification"
   else
-    error "FAIL: No threshold capture with usageSource=kubelet within 90s"
+    error "FAIL: No threshold capture and notification with usageSource=kubelet within 90s"
   fi
 else
   error "FAIL: No profile was uploaded within ${TIMEOUT_SECONDS}s"

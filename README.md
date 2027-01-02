@@ -19,7 +19,8 @@ Bolometer is a Kubernetes operator that captures Go pprof profiles when a pod go
 - **Annotation-based**: Target pods using `bolometer.io/enabled: "true"` annotation
 - **Cooldown Period**: Prevents excessive profiling with configurable cooldown
 - **Label Selection**: Filter target pods by namespace and labels
-- **kubectl Plugin**: Capture profiles to your machine, and find out why a pod isn't being profiled
+- **Chat Alerts**: Posts to Slack after a threshold capture, with the hottest functions and where the files are
+- **kubectl Plugin**: Capture profiles to your machine, compare two of them, and find out why a pod isn't being profiled
 
 ## Try it in a minute
 
@@ -36,12 +37,44 @@ The profiles are saved in the current directory (`-o` changes that). Use
 `--port` if pprof isn't on port 6060. Adding `cpu` to `--types` takes 30
 seconds.
 
+Each capture also prints the three functions that use the most. To find a leak,
+capture the heap twice and compare:
+
+```bash
+kubectl bolometer diff before.pprof after.pprof
+```
+
 Once the operator is installed, `doctor` checks the annotation, pprof endpoint,
 resource requests and metrics behind each ProfilingConfig, and says what to fix:
 
 ```bash
 kubectl bolometer doctor -n my-namespace
 ```
+
+## Get a message when a profile is captured
+
+Create a [Slack incoming webhook](https://api.slack.com/messaging/webhooks),
+store its URL in a Secret, and name the Secret when you install the chart:
+
+```bash
+kubectl create secret generic bolometer-webhook -n bolometer-system \
+  --from-literal=url=https://hooks.slack.com/services/...
+
+helm upgrade --install bolometer bolometer/bolometer -n bolometer-system \
+  --set notifications.webhookSecret=bolometer-webhook
+```
+
+After each threshold capture, Bolometer posts a message like this:
+
+```
+Captured shop/checkout-7c9f: CPU usage 93.0% exceeds threshold 80%
+cpu: main.priceCart 61%, encoding/json.Marshal 12%, main.loadUser 7%
+s3://team-profiles/profiles/2027-01-02/checkout/20270102-101500-checkout-7c9f-cpu.pprof
+```
+
+Runtime and lock code is counted for the function that called it. On-demand
+captures send no message. The message contains pod and function names, so
+choose the channel accordingly.
 
 ## Project Structure
 

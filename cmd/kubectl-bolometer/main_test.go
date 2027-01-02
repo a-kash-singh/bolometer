@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime/pprof"
 	"strings"
 	"testing"
 
@@ -157,5 +158,31 @@ func TestRun_Mistakes(t *testing.T) {
 	}
 	if _, err := os.Stat(output); !os.IsNotExist(err) {
 		t.Errorf("the output directory was created: %v", err)
+	}
+}
+
+// diff needs no cluster, and refuses what it cannot compare.
+func TestDiff(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, kind string) string {
+		var b bytes.Buffer
+		if err := pprof.Lookup(kind).WriteTo(&b, 0); err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, b.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	heap, goroutines := write("heap", "heap"), write("goroutines", "goroutine")
+	var out bytes.Buffer
+	if err := run(context.Background(), []string{"diff", heap, heap}, &out); err != nil || !strings.Contains(out.String(), "(total)") {
+		t.Errorf("err %v, output:\n%s", err, out.String())
+	}
+	for _, args := range [][]string{{"diff"}, {"diff", heap}, {"diff", heap, goroutines}, {"diff", heap, filepath.Join(dir, "missing")}, {"diff", "-n", heap}} {
+		if err := run(context.Background(), args, &out); err == nil {
+			t.Errorf("%v succeeded", args)
+		}
 	}
 }
