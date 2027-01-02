@@ -104,6 +104,11 @@ type ProfilingConfigReconciler struct {
 	// uploader.NewS3Uploader; tests wrap it to count clients built.
 	newUploader func(ctx context.Context, cfg uploader.S3Config) (*uploader.S3Uploader, error)
 
+	// gcs is the Google Cloud Storage client, built on first use. All configs
+	// share it, as it depends only on the operator's own credentials.
+	gcsMu sync.Mutex
+	gcs   *uploader.GCSUploader
+
 	// captureFn captures and uploads profiles for a pod. nil means
 	// captureAndUpload; tests substitute a fake.
 	captureFn func(ctx context.Context, pod *corev1.Pod, config *profilingv1alpha1.ProfilingConfig, reason string) (captureResult, error)
@@ -797,7 +802,7 @@ func (r *ProfilingConfigReconciler) clk() clock {
 	return r.clock
 }
 
-// captureAndUpload captures profiles and uploads them to S3. The result
+// captureAndUpload captures profiles and uploads them. The result
 // counts what was captured and uploaded, also when an error is returned.
 //
 // If some profile types fail, the others are still captured and uploaded;
@@ -823,14 +828,21 @@ func (r *ProfilingConfigReconciler) captureAndUpload(ctx context.Context, m *con
 	}
 	res := captureResult{Profiles: len(profiles)}
 
-	// The config's S3 client, for the bucket and prefix of this capture.
-	s3Uploader, err := r.uploaderFor(ctx, m, config.Spec.S3Config)
+	// The client for the bucket and prefix of this capture.
+	var destination interface {
+		UploadProfiles(ctx context.Context, pod *corev1.Pod, profiles []profiler.Profile, reason string) (int, error)
+	}
+	if gcs := config.Spec.GCSConfig; gcs != nil {
+		destination, err = r.gcsUploaderFor(*gcs)
+	} else {
+		destination, err = r.uploaderFor(ctx, m, config.Spec.S3Config)
+	}
 	if err != nil {
-		return res, fmt.Errorf("failed to create S3 uploader: %w", err)
+		return res, fmt.Errorf("failed to create uploader: %w", err)
 	}
 
 	// Upload profiles
-	res.Uploaded, err = s3Uploader.UploadProfiles(ctx, pod, profiles, reason)
+	res.Uploaded, err = destination.UploadProfiles(ctx, pod, profiles, reason)
 	if err != nil {
 		return res, fmt.Errorf("failed to upload %d of %d profiles: %w", len(profiles)-res.Uploaded, len(profiles), err)
 	}
@@ -865,6 +877,21 @@ func (r *ProfilingConfigReconciler) uploaderFor(ctx context.Context, m *configMo
 		m.s3, m.s3Region, m.s3Endpoint = u, s3cfg.Region, s3cfg.Endpoint
 	}
 	return m.s3.ForDestination(s3cfg.Bucket, s3cfg.Prefix), nil
+}
+
+// gcsUploaderFor returns an uploader for the Google Cloud Storage settings. As
+// in uploaderFor, a failed build is tried again by the next capture.
+func (r *ProfilingConfigReconciler) gcsUploaderFor(cfg profilingv1alpha1.GCSConfiguration) (*uploader.GCSUploader, error) {
+	r.gcsMu.Lock()
+	defer r.gcsMu.Unlock()
+	if r.gcs == nil {
+		u, err := uploader.NewGCSUploader()
+		if err != nil {
+			return nil, err
+		}
+		r.gcs = u
+	}
+	return r.gcs.ForDestination(cfg.Bucket, cfg.Prefix), nil
 }
 
 // writeStatsLoop writes the monitor's pending status counters whenever
@@ -958,6 +985,19 @@ func (r *ProfilingConfigReconciler) writeStats(ctx context.Context, key types.Na
 
 // validateConfig validates the ProfilingConfig
 func (r *ProfilingConfigReconciler) validateConfig(config *profilingv1alpha1.ProfilingConfig) error {
+	noS3 := config.Spec.S3Config == profilingv1alpha1.S3Configuration{}
+	if gcs := config.Spec.GCSConfig; gcs != nil {
+		if !noS3 {
+			return fmt.Errorf("set either s3Config or gcsConfig, not both")
+		}
+		if gcs.Bucket == "" {
+			return fmt.Errorf("gcs bucket is required")
+		}
+		return nil
+	}
+	if noS3 {
+		return fmt.Errorf("s3Config or gcsConfig is required")
+	}
 	if config.Spec.S3Config.Bucket == "" {
 		return fmt.Errorf("s3 bucket is required")
 	}

@@ -74,7 +74,25 @@ func (u *S3Uploader) ForDestination(bucket, prefix string) *S3Uploader {
 func (u *S3Uploader) UploadProfile(ctx context.Context, pod *corev1.Pod, profile profiler.Profile, reason string) error {
 	key := u.generateKey(pod, profile)
 
-	// Prepare metadata
+	// Upload to S3
+	_, err := u.client.PutObject(ctx, &s3.PutObjectInput{
+		Bucket:      aws.String(u.bucket),
+		Key:         aws.String(key),
+		Body:        bytes.NewReader(profile.Data),
+		ContentType: aws.String("application/octet-stream"),
+		Metadata:    profileMetadata(pod, profile, reason),
+	})
+
+	if err != nil {
+		return fmt.Errorf("failed to upload to S3: %w", err)
+	}
+
+	return nil
+}
+
+// profileMetadata is stored with a profile, so that it can be found and
+// understood without the pod.
+func profileMetadata(pod *corev1.Pod, profile profiler.Profile, reason string) map[string]string {
 	metadata := map[string]string{
 		"pod-name":      pod.Name,
 		"pod-namespace": pod.Namespace,
@@ -87,21 +105,7 @@ func (u *S3Uploader) UploadProfile(ctx context.Context, pod *corev1.Pod, profile
 	for k, v := range pod.Labels {
 		metadata[metadataKey("pod-label-"+k)] = v
 	}
-
-	// Upload to S3
-	_, err := u.client.PutObject(ctx, &s3.PutObjectInput{
-		Bucket:      aws.String(u.bucket),
-		Key:         aws.String(key),
-		Body:        bytes.NewReader(profile.Data),
-		ContentType: aws.String("application/octet-stream"),
-		Metadata:    metadata,
-	})
-
-	if err != nil {
-		return fmt.Errorf("failed to upload to S3: %w", err)
-	}
-
-	return nil
+	return metadata
 }
 
 // metadataKey makes s usable as an S3 user-metadata key. Metadata is sent as
@@ -125,9 +129,15 @@ func metadataKey(s string) string {
 // even if some uploads fail, and returns how many were uploaded together with
 // the errors of the failed ones.
 func (u *S3Uploader) UploadProfiles(ctx context.Context, pod *corev1.Pod, profiles []profiler.Profile, reason string) (uploaded int, err error) {
+	return uploadEach(profiles, func(profile profiler.Profile) error {
+		return u.UploadProfile(ctx, pod, profile, reason)
+	})
+}
+
+func uploadEach(profiles []profiler.Profile, upload func(profiler.Profile) error) (uploaded int, err error) {
 	var errs []error
 	for _, profile := range profiles {
-		if err := u.UploadProfile(ctx, pod, profile, reason); err != nil {
+		if err := upload(profile); err != nil {
 			errs = append(errs, fmt.Errorf("%s profile: %w", profile.Type, err))
 			continue
 		}

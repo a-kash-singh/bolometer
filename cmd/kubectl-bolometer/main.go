@@ -322,7 +322,7 @@ func (d *doctor) checkConfig(ctx context.Context, config *profilingv1alpha1.Prof
 	}
 
 	if config.Status.TotalProfiles > config.Status.TotalUploads {
-		d.warn("%d of %d captured profiles were not uploaded to S3", config.Status.TotalProfiles-config.Status.TotalUploads, config.Status.TotalProfiles)
+		d.warn("%d of %d captured profiles were not uploaded", config.Status.TotalProfiles-config.Status.TotalUploads, config.Status.TotalProfiles)
 		d.fix("see the events: kubectl describe profilingconfig %s -n %s", config.Name, config.Namespace)
 	}
 	return nil

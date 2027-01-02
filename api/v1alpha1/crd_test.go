@@ -116,7 +116,7 @@ func TestSamples_AreValid(t *testing.T) {
 		if err := yaml.UnmarshalStrict(data, &config); err != nil {
 			t.Errorf("%s: %v", path, err)
 		}
-		if config.Spec.S3Config.Bucket == "" {
+		if config.Spec.S3Config.Bucket == "" && (config.Spec.GCSConfig == nil || config.Spec.GCSConfig.Bucket == "") {
 			t.Errorf("%s has no bucket", path)
 		}
 	}
