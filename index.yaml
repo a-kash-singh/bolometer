@@ -2,6 +2,33 @@ apiVersion: v1
 entries:
   bolometer:
   - apiVersion: v2
+    appVersion: 0.3.0
+    created: "2027-01-02T04:32:33.155480561Z"
+    description: Measuring the heat of your applications - Kubernetes operator for
+      intelligent Go profiling
+    digest: e346a4b2d69ff5fa09493e000077064c7b8ac8a89bc9e54bbb53907840c5d5fb
+    home: https://github.com/a-kash-singh/bolometer
+    keywords:
+    - profiling
+    - pprof
+    - golang
+    - go
+    - performance
+    - monitoring
+    - observability
+    - bolometer
+    - threshold
+    maintainers:
+    - email: akashsinghkld+bolometer@gmail.com
+      name: Akash Singh
+    name: bolometer
+    sources:
+    - https://github.com/a-kash-singh/bolometer
+    type: application
+    urls:
+    - https://github.com/a-kash-singh/bolometer/releases/download/bolometer-0.3.0/bolometer-0.3.0.tgz
+    version: 0.3.0
+  - apiVersion: v2
     appVersion: 0.2.0
     created: "2027-01-01T16:59:45.818774273Z"
     description: Measuring the heat of your applications - Kubernetes operator for
@@ -55,4 +82,4 @@ entries:
     urls:
     - https://github.com/a-kash-singh/bolometer/releases/download/bolometer-0.1.0/bolometer-0.1.0.tgz
     version: 0.1.0
-generated: "2027-01-01T16:59:45.818780923Z"
+generated: "2027-01-02T04:32:33.155491907Z"
