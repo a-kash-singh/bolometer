@@ -26,7 +26,7 @@ spec:
       serviceAccountName: bolometer
       containers:
       - name: manager
-        image: ghcr.io/a-kash-singh/bolometer:0.2.0
+        image: ghcr.io/a-kash-singh/bolometer:0.3.0
         imagePullPolicy: IfNotPresent
         command:
         - /manager
