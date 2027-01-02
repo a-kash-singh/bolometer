@@ -1,6 +1,7 @@
 // kubectl-bolometer is a kubectl plugin: "kubectl bolometer capture" saves
-// profiles of a pod to local files, and "kubectl bolometer doctor" explains
-// why a ProfilingConfig is not capturing anything.
+// profiles of a pod to local files, "kubectl bolometer diff" compares two of
+// them, and "kubectl bolometer doctor" explains why a ProfilingConfig is not
+// capturing anything.
 package main
 
 import (
@@ -28,6 +29,7 @@ import (
 
 	profilingv1alpha1 "github.com/a-kash-singh/bolometer/api/v1alpha1"
 	"github.com/a-kash-singh/bolometer/internal/controller"
+	"github.com/a-kash-singh/bolometer/internal/hotspots"
 	"github.com/a-kash-singh/bolometer/internal/metrics"
 	"github.com/a-kash-singh/bolometer/internal/profiler"
 )
@@ -37,10 +39,13 @@ const usage = `Usage:
       Capture profiles from one pod now and save them locally.
       Needs neither the operator nor S3. A cpu profile takes 30 seconds.
 
+  kubectl bolometer diff BEFORE AFTER
+      Show which functions grew or shrank between two profile files.
+
   kubectl bolometer doctor [CONFIG] [-n NAMESPACE]
       Check every step a ProfilingConfig depends on and say what to fix.
 
-Both commands accept --context and --kubeconfig.
+capture and doctor accept --context and --kubeconfig.
 `
 
 // errProblems makes doctor exit 1 without printing another error line.
@@ -72,6 +77,12 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return nil
 	}
 	command := args[0]
+	if command == "diff" {
+		if len(args) != 3 || strings.HasPrefix(args[1], "-") || strings.HasPrefix(args[2], "-") {
+			return fmt.Errorf("diff: expected two profile files\n\n%s", usage)
+		}
+		return diff(args[1], args[2], out)
+	}
 	if command != "capture" && command != "doctor" {
 		return fmt.Errorf("unknown command %q\n\n%s", command, usage)
 	}
@@ -202,6 +213,11 @@ func capture(ctx context.Context, clientset kubernetes.Interface, prof *profiler
 			return err
 		}
 		fmt.Fprintf(out, "  saved %s (%d bytes)\n", path, len(p.Data))
+		if h, err := hotspots.Parse(p.Data, maxProfileBytes); err == nil {
+			if top := h.Top(3); len(top) > 0 {
+				fmt.Fprintf(out, "    top %s: %s\n", h.Kind, strings.Join(top, ", "))
+			}
+		}
 		last = path
 	}
 	if last != "" {
@@ -212,6 +228,24 @@ func capture(ctx context.Context, clientset kubernetes.Interface, prof *profiler
 			captureErr, profiler.PprofPortAnnotation, profiler.DefaultPprofPort)
 	}
 	return nil
+}
+
+// maxProfileBytes limits the uncompressed size of a profile.
+const maxProfileBytes = 1 << 30
+
+// diff compares two profile files of the same type.
+func diff(before, after string, out io.Writer) error {
+	var parsed [2]*hotspots.Hotspots
+	for i, path := range []string{before, after} {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if parsed[i], err = hotspots.Parse(data, maxProfileBytes); err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		}
+	}
+	return hotspots.Diff(out, parsed[0], parsed[1], 15)
 }
 
 // knownTypes are the profiles net/http/pprof serves that bolometer captures.

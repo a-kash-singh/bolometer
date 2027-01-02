@@ -146,6 +146,11 @@ func uploadEach(profiles []profiler.Profile, upload func(profiler.Profile) error
 	return uploaded, errors.Join(errs...)
 }
 
+// ObjectKey returns the name a profile is stored under, in any storage.
+func ObjectKey(prefix string, pod *corev1.Pod, profile profiler.Profile) string {
+	return (&S3Uploader{prefix: prefix}).generateKey(pod, profile)
+}
+
 // generateKey generates the S3 key for a profile
 func (u *S3Uploader) generateKey(pod *corev1.Pod, profile profiler.Profile) string {
 	// Format: {prefix}/{date}/{service-name}/{timestamp}-{pod-name}-{profile-type}.pprof

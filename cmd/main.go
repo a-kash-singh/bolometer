@@ -17,6 +17,7 @@ import (
 	profilingv1alpha1 "github.com/a-kash-singh/bolometer/api/v1alpha1"
 	"github.com/a-kash-singh/bolometer/internal/controller"
 	"github.com/a-kash-singh/bolometer/internal/metrics"
+	"github.com/a-kash-singh/bolometer/internal/notify"
 )
 
 var (
@@ -104,6 +105,15 @@ func main() {
 	default:
 		setupLog.Error(nil, "unknown --usage-source, use metrics-server or kubelet", "value", usageSource)
 		os.Exit(1)
+	}
+	// From the environment and not a flag, because the URL is a secret.
+	if target := os.Getenv("BOLOMETER_WEBHOOK_URL"); target != "" {
+		webhook, err := notify.NewWebhook(target)
+		if err != nil {
+			setupLog.Error(err, "invalid BOLOMETER_WEBHOOK_URL")
+			os.Exit(1)
+		}
+		reconciler.UseWebhook(webhook)
 	}
 	if err = reconciler.SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "ProfilingConfig")

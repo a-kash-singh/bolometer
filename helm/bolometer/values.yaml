@@ -89,6 +89,12 @@ kubelet:
   # self-signed (kind, kubeadm by default): the operator's token is sent to them.
   insecureTLS: false
 
+# Post a message to Slack (or a compatible webhook) after each threshold
+# capture. Names a Secret in the operator's namespace whose "url" key holds the
+# webhook URL. The message contains pod and function names.
+notifications:
+  webhookSecret: ""
+
 leaderElection:
   enabled: true
 

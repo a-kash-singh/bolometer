@@ -55,6 +55,13 @@ spec:
               name: {{ include "bolometer.awsSecretName" . }}
               key: {{ .Values.aws.staticCredentials.existingSecretKeySecret | default "AWS_SECRET_ACCESS_KEY" | quote }}
         {{- end }}
+        {{- if (.Values.notifications).webhookSecret }}
+        - name: BOLOMETER_WEBHOOK_URL
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.notifications.webhookSecret | quote }}
+              key: url
+        {{- end }}
         ports:
         - containerPort: {{ .Values.metrics.port }}
           name: metrics

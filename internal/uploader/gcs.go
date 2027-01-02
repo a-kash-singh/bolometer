@@ -72,8 +72,7 @@ func (u *GCSUploader) UploadProfiles(ctx context.Context, pod *corev1.Pod, profi
 // uploadProfile stores one profile, retrying when that may help. A retry
 // writes the same object, so it cannot create a duplicate.
 func (u *GCSUploader) uploadProfile(ctx context.Context, pod *corev1.Pod, profile profiler.Profile, reason string) error {
-	// Same object names as in S3.
-	key := (&S3Uploader{prefix: u.prefix}).generateKey(pod, profile)
+	key := ObjectKey(u.prefix, pod, profile)
 	target := u.endpoint + "/" + url.PathEscape(u.bucket) + (&url.URL{Path: "/" + strings.TrimPrefix(key, "/")}).EscapedPath()
 
 	for attempt := 1; ; attempt++ {

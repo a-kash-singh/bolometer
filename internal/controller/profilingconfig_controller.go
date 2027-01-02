@@ -26,6 +26,7 @@ import (
 
 	profilingv1alpha1 "github.com/a-kash-singh/bolometer/api/v1alpha1"
 	"github.com/a-kash-singh/bolometer/internal/metrics"
+	"github.com/a-kash-singh/bolometer/internal/notify"
 	"github.com/a-kash-singh/bolometer/internal/profiler"
 	"github.com/a-kash-singh/bolometer/internal/uploader"
 )
@@ -81,7 +82,13 @@ const (
 	// ReasonCaptureFailed is the reason of the event emitted when a capture
 	// or its upload fails.
 	ReasonCaptureFailed = "CaptureFailed"
+	// ReasonNotificationFailed is the reason of the event emitted when the
+	// chat message about a capture could not be sent.
+	ReasonNotificationFailed = "NotificationFailed"
 )
+
+// reasonOnDemand is the capture reason of on-demand captures.
+const reasonOnDemand = "on-demand"
 
 // podMetricsGetter is implemented by *metrics.Collector.
 type podMetricsGetter interface {
@@ -112,6 +119,10 @@ type ProfilingConfigReconciler struct {
 	// captureFn captures and uploads profiles for a pod. nil means
 	// captureAndUpload; tests substitute a fake.
 	captureFn func(ctx context.Context, pod *corev1.Pod, config *profilingv1alpha1.ProfilingConfig, reason string) (captureResult, error)
+
+	// webhook receives a message about each threshold capture. nil means
+	// none is sent.
+	webhook *notify.Webhook
 
 	// clock drives the monitoring schedules. nil means the real clock.
 	clock clock
@@ -149,6 +160,8 @@ type ProfilingConfigReconciler struct {
 type captureResult struct {
 	Profiles int
 	Uploaded int
+	// Message is the chat message about the capture, if one is to be sent.
+	Message string
 }
 
 // configMonitor runs the threshold and on-demand schedules for one
@@ -747,6 +760,15 @@ func (r *ProfilingConfigReconciler) startCapture(ctx context.Context, m *configM
 			// moment when it is neither busy nor cooling down.
 			r.podWatcher.UpdateLastProfileTime(pod)
 		}
+		if res.Message != "" {
+			if err := r.webhook.Send(ctx, res.Message); err == nil {
+				logger.Info("Sent the notification", "pod", pod.Name)
+			} else if ctx.Err() == nil {
+				logger.Error(err, "Failed to send the notification", "pod", pod.Name)
+				r.event(config, corev1.EventTypeWarning, ReasonNotificationFailed,
+					fmt.Sprintf("Pod %s/%s: %v", pod.Namespace, pod.Name, err))
+			}
+		}
 	}()
 	return captureStarted
 }
@@ -765,7 +787,7 @@ func (r *ProfilingConfigReconciler) monitorOnDemand(ctx context.Context, m *conf
 			if ctx.Err() != nil {
 				return
 			}
-			switch r.startCapture(ctx, m, tracked.Pod, config, "on-demand", false, logger) {
+			switch r.startCapture(ctx, m, tracked.Pod, config, reasonOnDemand, false, logger) {
 			case captureStarted:
 				logger.Info("On-demand profiling", "pod", tracked.Pod.Name)
 			case capturePodBusy:
@@ -845,6 +867,10 @@ func (r *ProfilingConfigReconciler) captureAndUpload(ctx context.Context, m *con
 	res.Uploaded, err = destination.UploadProfiles(ctx, pod, profiles, reason)
 	if err != nil {
 		return res, fmt.Errorf("failed to upload %d of %d profiles: %w", len(profiles)-res.Uploaded, len(profiles), err)
+	}
+	// On-demand captures run every minute or so, too often for a chat.
+	if r.webhook != nil && reason != reasonOnDemand {
+		res.Message = captureMessage(pod, config, profiles, reason)
 	}
 
 	return res, nil
@@ -1011,6 +1037,12 @@ func (r *ProfilingConfigReconciler) validateConfig(config *profilingv1alpha1.Pro
 // before SetupWithManager.
 func (r *ProfilingConfigReconciler) UseUsageSource(source podMetricsGetter) {
 	r.metricsCollector = source
+}
+
+// UseWebhook makes the reconciler send a message about each threshold
+// capture.
+func (r *ProfilingConfigReconciler) UseWebhook(webhook *notify.Webhook) {
+	r.webhook = webhook
 }
 
 // SetupWithManager sets up the controller with the Manager
